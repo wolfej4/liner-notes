@@ -218,6 +218,64 @@ a.btn{text-decoration:none;display:inline-block;white-space:nowrap}
 .sync-info{margin:0;max-width:70ch}
 .sync-info + .sync-info{margin-top:6px}
 
+/* wrapped */
+.wrapped-cta{margin:22px 0 0;display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px}
+.wrapped-cta .btn.primary{font-size:1.05rem;padding:10px 18px;border-radius:999px}
+.wrapped-cta span{color:var(--muted);font-size:.9rem}
+.years-t .wr-link{display:block;margin-top:4px;background:none;border:0;padding:0;color:var(--accent);font-size:.85rem;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+dialog.wrapped{width:100vw;height:100%;max-width:none;max-height:none;margin:0;border-radius:0;padding:0;color:var(--wr-ink);background:var(--wr-bg);transition:background .35s,color .35s}
+@media (min-width:640px){dialog.wrapped{width:min(460px,100vw);height:min(880px,calc(100vh - 32px));margin:auto;border-radius:22px}}
+.wr{position:relative;height:100%;display:flex;flex-direction:column;overflow:hidden;user-select:none;-webkit-user-select:none;
+  padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+.wr::before{content:"";position:absolute;width:150%;aspect-ratio:1;right:-75%;top:-40%;border-radius:50%;
+  background:radial-gradient(circle,var(--wr-ink) 0 1.5%,transparent 1.5% 12%,var(--wr-ink) 12% 12.6%,transparent 12.6% 20%,var(--wr-ink) 20% 20.4%,transparent 20.4% 30%,var(--wr-ink) 30% 30.3%,transparent 30.3%);
+  opacity:.09;pointer-events:none}
+.wr-bars{display:flex;gap:4px;padding:14px 16px 0;position:relative;z-index:3}
+.wr-bars i{flex:1;height:3px;border-radius:2px;background:var(--wr-ink);opacity:.28}
+.wr-bars i.on{opacity:1}
+.wr-top{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 16px 0;position:relative;z-index:3;font-size:.85rem}
+.wr-top .mark{font-size:1rem}
+.wr-top .mark i{background:radial-gradient(circle,var(--wr-bg) 0 3px,var(--wr-ink) 3.5px 5px,var(--wr-bg) 5.5px 100%);border:2px solid var(--wr-ink)}
+.wr-x{background:none;border:1.5px solid var(--wr-ink);color:inherit;border-radius:999px;padding:4px 12px;cursor:pointer}
+.wr-zones{position:absolute;inset:0;display:grid;grid-template-columns:1fr 2fr;z-index:1}
+.wr-zones button{background:none;border:0;padding:0;cursor:pointer;color:transparent}
+.wr-zones button:focus-visible{outline:none}
+.wr-slide{flex:1;display:flex;flex-direction:column;justify-content:center;padding:20px 28px 28px;position:relative;z-index:2;pointer-events:none;min-height:0;overflow-y:auto}
+.wr-slide button,.wr-slide a{pointer-events:auto}
+.wr-slide > *{animation:wr-in .5s cubic-bezier(.2,.8,.2,1) both}
+.wr-slide > *:nth-child(2){animation-delay:.08s}.wr-slide > *:nth-child(3){animation-delay:.16s}
+.wr-slide > *:nth-child(4){animation-delay:.24s}.wr-slide > *:nth-child(5){animation-delay:.32s}
+@keyframes wr-in{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+.wr-k{font-weight:700;font-size:1rem;margin:0 0 10px;opacity:.85}
+.wr-h{font-family:var(--display);font-weight:800;font-size:clamp(2.4rem,11vw,3.6rem);line-height:.98;letter-spacing:-.03em;margin:0 0 16px;overflow-wrap:anywhere}
+.wr-h.xl{font-size:clamp(3.2rem,17vw,5.4rem)}
+.wr-h small{display:block;font-size:.42em;letter-spacing:-.01em;line-height:1.15;margin-top:8px;font-weight:700}
+.wr-p{font-size:1.1rem;line-height:1.45;margin:0 0 12px;max-width:34ch}
+.wr-list{list-style:none;margin:6px 0 0;padding:0}
+.wr-list li{display:grid;grid-template-columns:1.6em minmax(0,1fr) auto;gap:10px;align-items:baseline;padding:9px 0;border-top:1.5px solid color-mix(in srgb,var(--wr-ink) 30%,transparent)}
+.wr-list li:first-child{border-top:0}
+.wr-list b{font-family:var(--display);font-weight:800;font-size:1.3rem}
+.wr-list .n{font-family:var(--display);font-weight:700;font-size:1.25rem;line-height:1.15;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wr-list .n small{display:block;font-family:var(--body);font-weight:400;font-size:.9rem;opacity:.8}
+.wr-list .v{font-variant-numeric:tabular-nums;font-size:.95rem;opacity:.85;white-space:nowrap}
+.wr-months{display:grid;grid-template-columns:repeat(12,1fr);gap:4px;align-items:end;height:90px;margin:18px 0 4px}
+.wr-months i{display:block;background:var(--wr-ink);border-radius:3px 3px 0 0;min-height:2px;opacity:.55}
+.wr-months i.top{opacity:1}
+.wr-ml{display:grid;grid-template-columns:repeat(12,1fr);gap:4px;font-size:.7rem;text-align:center;opacity:.8}
+.wr-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px 16px;margin:8px 0 0}
+.wr-grid dt{font-size:.9rem;opacity:.85}
+.wr-grid dd{margin:2px 0 0;font-family:var(--display);font-weight:800;font-size:1.45rem;line-height:1.1}
+.wr-grid dd small{display:block;font-family:var(--body);font-weight:400;font-size:.85rem;opacity:.85}
+.wr-card{display:grid;grid-template-columns:1fr 1fr;gap:14px 16px}
+.wr-card h3{font-family:var(--body);font-size:.85rem;font-weight:700;margin:0 0 4px;opacity:.85}
+.wr-card ol{margin:0;padding:0;list-style:none;font-weight:700;line-height:1.35;font-size:.98rem}
+.wr-card ol li{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wr-card .big{font-family:var(--display);font-weight:800;font-size:1.7rem;line-height:1.1}
+.wr-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}
+.wr-actions button{border:1.5px solid var(--wr-ink);background:none;color:inherit;border-radius:999px;padding:8px 16px;cursor:pointer;font-weight:700}
+.wr-actions button.solid{background:var(--wr-ink);color:var(--wr-bg)}
+.wr-hint{font-size:.85rem;opacity:.75;margin-top:22px}
+
 @media (prefers-reduced-motion: reduce){*{transition:none !important;animation:none !important}}
 </style>
 </head>
@@ -293,6 +351,7 @@ a.btn{text-decoration:none;display:inline-block;white-space:nowrap}
         </div>
         <h1 id="headline"></h1>
         <p class="lede" id="lede"></p>
+        <p class="wrapped-cta" id="wrappedCta" hidden><button class="btn primary" type="button" id="wrappedBtn"></button><span id="wrappedNote"></span></p>
         <p class="notice" id="basicNotice" hidden>These files are the one-year account export. Request <strong>Extended streaming history</strong> from Spotify to see every year, plus skips, shuffle, and devices.</p>
         <div class="ribbon"><canvas id="ribbon" aria-label="Hours listened each month"></canvas></div>
         <ul class="legend" id="eraLegend"></ul>
@@ -386,6 +445,21 @@ a.btn{text-decoration:none;display:inline-block;white-space:nowrap}
     <p class="caption" id="dlgCaption"></p>
     <h3 id="dlgListH">Most played songs</h3>
     <ol class="rank" id="dlgList" style="max-height:none"></ol>
+  </div>
+</dialog>
+
+<dialog id="wrap" class="wrapped" aria-label="Your year in review">
+  <div class="wr">
+    <div class="wr-bars" id="wrBars" aria-hidden="true"></div>
+    <div class="wr-top">
+      <div class="mark"><i aria-hidden="true"></i>Liner Notes</div>
+      <button class="wr-x" type="button" id="wrClose">Close</button>
+    </div>
+    <div class="wr-zones">
+      <button type="button" id="wrPrev" tabindex="-1" aria-hidden="true">Back</button>
+      <button type="button" id="wrNext" tabindex="-1" aria-hidden="true">Next</button>
+    </div>
+    <div class="wr-slide" id="wrSlide" aria-live="polite"></div>
   </div>
 </dialog>
 
@@ -589,7 +663,87 @@ const Core = (() => {
       tracks: [...T.values()].sort((a, b) => b.ms - a.ms).slice(0, 15) };
   }
 
-  return { normalize, merge, compute, history, artistDetail, platformName, DAY };
+  // A year in review, Spotify Wrapped style. Builds on compute() and adds what a story needs:
+  // comparisons with the year before, discoveries, seasons, and the most-repeated song in one day.
+  function wrapped(recs, year, minMs) {
+    const from = new Date(year, 0, 1).getTime(), to = new Date(year + 1, 0, 1).getTime();
+    const s = compute(recs, { from, to, minMs });
+    if (!s.n) return null;
+    const prevFrom = new Date(year - 1, 0, 1).getTime();
+    let prevMs = 0, prevHas = false;
+    const seenBefore = new Set();
+    const months = new Array(12).fill(0);
+    const quarters = Array.from({ length: 4 }, () => new Map());
+    const artistMonths = new Map(), trackFirst = new Map(), dayTrack = new Map(), newArtists = new Map();
+    for (const r of recs) {
+      if (r.k !== 'm') continue;
+      if (r.t < from) {
+        seenBefore.add(r.ar);
+        if (r.t >= prevFrom) { prevMs += r.ms; prevHas = true; }
+        continue;
+      }
+      if (r.t >= to) break;
+      const d = new Date(r.t), m = d.getMonth();
+      months[m] += r.ms;
+      const q = quarters[Math.floor(m / 3)];
+      q.set(r.ar, (q.get(r.ar) || 0) + r.ms);
+      let am = artistMonths.get(r.ar);
+      if (!am) { am = new Array(12).fill(0); artistMonths.set(r.ar, am); }
+      am[m] += r.ms;
+      const tk = r.ar + '\u0001' + r.tr;
+      if (!trackFirst.has(tk)) trackFirst.set(tk, r.t);
+      if (!seenBefore.has(r.ar)) newArtists.set(r.ar, (newArtists.get(r.ar) || 0) + r.ms);
+      if (r.ms >= minMs) {
+        const dk = d.getMonth() * 31 + d.getDate() + '\u0001' + tk;
+        dayTrack.set(dk, (dayTrack.get(dk) || 0) + 1);
+      }
+    }
+    const rank = (list, key) => [...list].sort((a, b) => b[key] - a[key] || b.ms - a.ms);
+    const artists = rank(s.topArtists, 'ms').slice(0, 5);
+    const tracks = rank(s.topTracks, 'plays').slice(0, 5);
+    const albums = rank(s.topAlbums, 'ms').slice(0, 5);
+    const top = artists[0];
+    const topMonths = artistMonths.get(top.name);
+    const topTrack = tracks[0];
+    const topTrackCount = s.topTracks.filter(t => t.artist === top.name).length;
+
+    let repeat = null;
+    for (const [k, n] of dayTrack) if (!repeat || n > repeat.n) repeat = { k, n };
+    if (repeat && repeat.n >= 3) {
+      const [dk, ar, tr] = repeat.k.split('\u0001');
+      repeat = { n: repeat.n, artist: ar, track: tr, m: Math.floor((+dk - 1) / 31), d: (+dk - 1) % 31 + 1 };
+    } else repeat = null;
+
+    const tod = { Morning: 0, Afternoon: 0, Evening: 0, 'Late night': 0 };
+    s.heat.forEach(row => row.forEach((v, h) => {
+      tod[h >= 5 && h < 12 ? 'Morning' : h >= 12 && h < 17 ? 'Afternoon' : h >= 17 && h < 22 ? 'Evening' : 'Late night'] += v;
+    }));
+    const todTop = Object.entries(tod).sort((a, b) => b[1] - a[1])[0];
+
+    const discoveries = [...newArtists].sort((a, b) => b[1] - a[1]);
+    let busiestMonth = 0;
+    months.forEach((v, i) => { if (v > months[busiestMonth]) busiestMonth = i; });
+    return {
+      year, ms: s.ms, plays: s.plays, days: s.days, first: s.first, last: s.last,
+      artistCount: s.artistCount, trackCount: s.trackCount,
+      prevMs: prevHas ? prevMs : null,
+      artists, tracks, albums,
+      top: { name: top.name, ms: top.ms, plays: top.plays, songs: topTrackCount,
+        peakMonth: topMonths.indexOf(Math.max(...topMonths)), share: s.ms ? top.ms / s.ms : 0 },
+      topTrack: topTrack ? { name: topTrack.name, artist: topTrack.artist, plays: topTrack.plays, ms: topTrack.ms,
+        first: trackFirst.get(topTrack.artist + '\u0001' + topTrack.name) } : null,
+      months, busiestMonth,
+      seasons: quarters.map(q => { let best = null; for (const [a, v] of q) if (!best || v > best.ms) best = { name: a, ms: v }; return best; }),
+      // In the first year of someone's history every artist is "new", so discoveries only count after that.
+      newCount: seenBefore.size ? discoveries.length : null,
+      discovery: seenBefore.size && discoveries.length ? { name: discoveries[0][0], ms: discoveries[0][1] } : null,
+      repeat, timeOfDay: todTop[1] ? { name: todTop[0], share: todTop[1] / s.ms } : null,
+      streak: s.streak, streakEnd: s.streakEnd, busiest: s.busiest,
+      skipRate: s.skipRate, podMs: s.podMs, topShow: s.shows[0] ? { name: s.shows[0][0], ms: s.shows[0][1] } : null
+    };
+  }
+
+  return { normalize, merge, compute, history, artistDetail, wrapped, platformName, DAY };
 })();
 if (typeof module !== 'undefined') module.exports = Core;
 </script>
@@ -797,6 +951,7 @@ if (typeof module !== 'undefined') module.exports = Core;
     renderYears(hist);
     renderPeriod(hist, range);
     renderHero(s, hist, hasCharts);
+    renderWrappedCta(hist);
     renderRecent();
     renderTop(s);
     renderHeat(s);
@@ -970,7 +1125,7 @@ if (typeof module !== 'undefined') module.exports = Core;
     const max = Math.max(...hist.yearList.map(y => y.ms)) || 1;
     $('yearTable').innerHTML = `<thead><tr><th scope="col">Year</th><th scope="col" class="h">Hours</th><th scope="col">Top artist</th><th scope="col">Top song</th><th scope="col">New artists</th></tr></thead><tbody>` +
       hist.yearList.slice().reverse().map(y => `<tr class="${y.y === state.year ? 'on' : ''}">
-        <td class="y"><button type="button" data-year="${y.y}" aria-pressed="${y.y === state.year}">${y.y}</button></td>
+        <td class="y"><button type="button" data-year="${y.y}" aria-pressed="${y.y === state.year}">${y.y}</button><button type="button" class="wr-link" data-wrapped="${y.y}" aria-label="Play your ${y.y} Wrapped">Wrapped</button></td>
         <td class="h"><div class="hb"><i style="width:${(y.ms / max * 100).toFixed(1)}%"></i><span>${fmtH(y.ms)}</span></div></td>
         <td><button class="row" type="button" data-artist="${esc(y.topArtist)}" style="--w:0%;padding:0;display:block">${esc(y.topArtist)}<span class="s">${fmtH(y.topArtistMs)}</span></button></td>
         <td>${esc(y.topTrack)}<span class="s">${esc(y.topTrackArtist)}</span></td>
@@ -1020,6 +1175,222 @@ if (typeof module !== 'undefined') module.exports = Core;
             y: { beginAtZero: true, ticks: { callback: v => v + ' h', maxTicksLimit: 4 } } } }
       });
     }
+  }
+
+  /* ---------- wrapped (year in review) ---------- */
+  // Fixed, high-contrast color pairs so the story looks the same in light and dark mode.
+  const WR_THEMES = [['#1B1E30', '#F2A541'], ['#F2A541', '#1B1E30'], ['#1D6E64', '#F4EFE6'], ['#5B4CB4', '#FFF4D6'],
+    ['#B04538', '#FFF1E8'], ['#E9E4D8', '#1B1E30'], ['#2F67A0', '#FFFFFF'], ['#5E6A14', '#FFFFF0']];
+  const wr = { data: null, slides: [], i: 0 };
+  const monthLong = m => new Date(2020, m, 15).toLocaleDateString(undefined, { month: 'long' });
+  const monthShort = m => new Date(2020, m, 15).toLocaleDateString(undefined, { month: 'narrow' });
+  const minutes = ms => fmtN(ms / 6e4);
+
+  // Which year the dashboard button offers: the selected year, or else the current year from
+  // November on (when Wrapped season starts), or else last year.
+  function wrappedYear(hist) {
+    if (state.year && hist.years.includes(state.year)) return state.year;
+    const now = new Date(), Y = now.getFullYear();
+    if (hist.years.includes(Y) && (now.getMonth() >= 10 || !hist.years.includes(Y - 1))) return Y;
+    if (hist.years.includes(Y - 1)) return Y - 1;
+    return hist.years[hist.years.length - 1];
+  }
+
+  function wrappedSlides(w) {
+    const live = w.year === new Date().getFullYear();
+    const out = [];
+    const add = (html, label) => out.push({ html, label });
+    const list = (rows, val, start = 1) => `<ol class="wr-list">${rows.map((r, i) =>
+      `<li><b>${i + start}</b><span class="n">${esc(r.name)}${r.sub ? `<small>${esc(r.sub)}</small>` : ''}</span><span class="v">${esc(val(r))}</span></li>`).join('')}</ol>`;
+
+    add(`<p class="wr-k">${live ? 'So far this year' : 'Your year in music'}</p>
+      <h2 class="wr-h xl">${w.year}${live ? '<small>so far</small>' : ''}</h2>
+      <p class="wr-p">${fmtN(w.plays)} plays. ${fmtN(w.artistCount)} artists. Here's how it went.</p>
+      <p class="wr-hint">Tap the right side to go on, the left to go back, or use the arrow keys.</p>`, 'Intro');
+
+    let change = '';
+    if (w.prevMs) {
+      const r = w.ms / w.prevMs - 1;
+      change = r >= .05 ? `That's ${Math.round(r * 100)}% more than ${w.year - 1}.`
+        : r <= -.05 ? `That's ${Math.round(-r * 100)}% less than ${w.year - 1}.` : `About the same as ${w.year - 1}.`;
+    }
+    const maxM = Math.max(...w.months) || 1;
+    add(`<p class="wr-k">You listened for</p>
+      <h2 class="wr-h xl">${minutes(w.ms)}<small>minutes</small></h2>
+      <p class="wr-p">That's ${hoursPhrase(w.ms)}, or ${(w.ms / 864e5).toFixed(1)} full days, of music. ${change}</p>
+      <div><div class="wr-months" aria-hidden="true">${w.months.map((v, i) => `<i class="${i === w.busiestMonth ? 'top' : ''}" style="height:${Math.max(2, v / maxM * 100).toFixed(1)}%"></i>`).join('')}</div>
+      <div class="wr-ml" aria-hidden="true">${w.months.map((_, i) => `<span>${monthShort(i)}</span>`).join('')}</div></div>
+      <p class="wr-p">${monthLong(w.busiestMonth)} was your biggest month, at ${hoursPhrase(w.months[w.busiestMonth])}.</p>`, 'Minutes');
+
+    add(`<p class="wr-k">Your top artist</p>
+      <h2 class="wr-h">${esc(w.top.name)}</h2>
+      <p class="wr-p">${hoursPhrase(w.top.ms)} across ${fmtN(w.top.plays)} plays of ${fmtN(w.top.songs)} ${w.top.songs === 1 ? 'song' : 'songs'}.
+        That's ${Math.max(1, Math.round(w.top.share * 100))}% of everything you played.</p>
+      <p class="wr-p">You were most into them in ${monthLong(w.top.peakMonth)}.</p>`, 'Top artist');
+
+    if (w.artists.length > 1) add(`<p class="wr-k">Your top artists</p>${list(w.artists, r => fmtH(r.ms))}`, 'Top artists');
+
+    if (w.topTrack) add(`<p class="wr-k">Your song of the year</p>
+      <h2 class="wr-h">${esc(w.topTrack.name)}<small>${esc(w.topTrack.artist)}</small></h2>
+      <p class="wr-p">You played it ${fmtN(w.topTrack.plays)} times, starting ${new Date(w.topTrack.first).toLocaleDateString(undefined, { month: 'long', day: 'numeric' })}.</p>`, 'Top song');
+
+    if (w.tracks.length > 1) add(`<p class="wr-k">Your top songs</p>${list(w.tracks, r => fmtN(r.plays) + ' plays')}`, 'Top songs');
+
+    if (w.repeat) add(`<p class="wr-k">On ${monthLong(w.repeat.m)} ${w.repeat.d}</p>
+      <h2 class="wr-h">${fmtN(w.repeat.n)} times<small>“${esc(w.repeat.track)}” by ${esc(w.repeat.artist)}</small></h2>
+      <p class="wr-p">That's the most you played one song in a single day. Some days only need the one.</p>`, 'On repeat');
+
+    const parts = [['January to March', 0], ['April to June', 1], ['July to September', 2], ['October to December', 3]]
+      .filter(([, q]) => w.seasons[q]).map(([label, q]) => ({ name: w.seasons[q].name, sub: label, ms: w.seasons[q].ms }));
+    if (parts.length > 1 && new Set(parts.map(p => p.name)).size > 1)
+      add(`<p class="wr-k">Your year in parts</p><h2 class="wr-h" style="font-size:clamp(1.8rem,8vw,2.4rem)">Who you played most, quarter by quarter</h2>${list(parts, r => fmtH(r.ms))}`, 'Quarters');
+
+    if (w.newCount) add(`<p class="wr-k">You found</p>
+      <h2 class="wr-h xl">${fmtN(w.newCount)}<small>new ${w.newCount === 1 ? 'artist' : 'artists'}</small></h2>
+      ${w.discovery ? `<p class="wr-p">The one that stuck most was <strong>${esc(w.discovery.name)}</strong>, at ${hoursPhrase(w.discovery.ms)}.</p>` : ''}`, 'Discoveries');
+
+    const tod = w.timeOfDay;
+    const persona = tod && { Morning: 'an early riser', Afternoon: 'an afternoon listener', Evening: 'an evening listener', 'Late night': 'a night owl' }[tod.name];
+    const facts = [
+      ['Longest streak', `${fmtN(w.streak)} days`, w.streakEnd != null ? 'ended ' + fmtDn(w.streakEnd) : ''],
+      ['Biggest day', w.busiest ? hoursPhrase(w.busiest.ms) : '—', w.busiest ? fmtDn(w.busiest.dn) : ''],
+      ['Days with music', fmtN(w.days), `of ${live ? 'the year so far' : 'the year'}`],
+      w.skipRate != null ? ['Skipped', pct(w.skipRate), 'of songs'] : ['Different songs', fmtN(w.trackCount), 'played']
+    ];
+    add(`<p class="wr-k">How you listened</p>
+      ${persona ? `<h2 class="wr-h" style="font-size:clamp(2rem,9vw,2.8rem)">You're ${persona}<small>${Math.round(tod.share * 100)}% of your listening was in the ${tod.name.toLowerCase()}</small></h2>` : ''}
+      <dl class="wr-grid">${facts.map(([t, v, sm]) => `<div><dt>${t}</dt><dd>${esc(v)}${sm ? `<small>${esc(sm)}</small>` : ''}</dd></div>`).join('')}</dl>`, 'Habits');
+
+    if (w.albums.length) add(`<p class="wr-k">Your top album</p>
+      <h2 class="wr-h">${esc(w.albums[0].name)}<small>${esc(w.albums[0].artist)}</small></h2>
+      <p class="wr-p">${hoursPhrase(w.albums[0].ms)} with this one.</p>
+      ${w.albums.length > 2 ? list(w.albums.slice(1, 4).map(a => ({ name: a.name, sub: a.artist, ms: a.ms })), r => fmtH(r.ms), 2) : ''}`, 'Top album');
+
+    if (w.podMs >= 36e5 && w.topShow) add(`<p class="wr-k">Between songs</p>
+      <h2 class="wr-h">${hoursPhrase(w.podMs)}<small>of podcasts</small></h2>
+      <p class="wr-p">Mostly <strong>${esc(w.topShow.name)}</strong>, at ${hoursPhrase(w.topShow.ms)}.</p>`, 'Podcasts');
+
+    add(`<p class="wr-k">Your ${w.year}${live ? ' so far' : ''}</p>
+      <div class="wr-card">
+        <div><h3>Top artists</h3><ol>${w.artists.map((a, i) => `<li>${i + 1}. ${esc(a.name)}</li>`).join('')}</ol></div>
+        <div><h3>Top songs</h3><ol>${w.tracks.map((t, i) => `<li>${i + 1}. ${esc(t.name)}</li>`).join('')}</ol></div>
+        <div><h3>Minutes listened</h3><div class="big">${minutes(w.ms)}</div></div>
+        <div><h3>${w.albums.length ? 'Top album' : 'Artists played'}</h3><div class="big" style="font-size:${w.albums.length ? '1.15rem' : '1.7rem'}">${esc(w.albums.length ? w.albums[0].name : fmtN(w.artistCount))}</div></div>
+      </div>
+      <div class="wr-actions">
+        <button type="button" class="solid" id="wrSave">Save as image</button>
+        <button type="button" id="wrAgain">Start over</button>
+      </div>
+      <p class="wr-hint" id="wrSaveMsg" role="status"></p>`, 'Summary');
+    return out;
+  }
+
+  function showWrappedSlide(i) {
+    wr.i = Math.max(0, Math.min(wr.slides.length - 1, i));
+    const [bg, ink] = WR_THEMES[wr.i % WR_THEMES.length];
+    const dlg = $('wrap');
+    dlg.style.setProperty('--wr-bg', bg);
+    dlg.style.setProperty('--wr-ink', ink);
+    $('wrBars').innerHTML = wr.slides.map((_, j) => `<i class="${j <= wr.i ? 'on' : ''}"></i>`).join('');
+    $('wrSlide').innerHTML = wr.slides[wr.i].html;
+    $('wrSlide').scrollTop = 0;
+    $('wrSlide').setAttribute('aria-label', `${wr.slides[wr.i].label}, ${wr.i + 1} of ${wr.slides.length}`);
+  }
+
+  function openWrapped(year) {
+    if (!state.records) return;
+    const w = Core.wrapped(state.records, +year, state.minMs);
+    if (!w) return;
+    wr.data = w;
+    wr.slides = wrappedSlides(w);
+    const dlg = $('wrap');
+    if (!dlg.open) dlg.showModal();
+    showWrappedSlide(0);
+  }
+
+  // A 1080×1920 summary card, sized for phone stories.
+  async function wrappedImage(w) {
+    try { await document.fonts.ready; } catch (e) {}
+    const W = 1080, H = 1920, c = document.createElement('canvas');
+    c.width = W; c.height = H;
+    const g = c.getContext('2d');
+    const [bg, ink] = WR_THEMES[0], [, accent2] = WR_THEMES[3];
+    const display = tok('--display') || 'system-ui', body = tok('--body') || 'system-ui';
+    g.fillStyle = bg; g.fillRect(0, 0, W, H);
+    g.strokeStyle = ink; g.globalAlpha = .12;
+    for (const r of [180, 330, 470, 620]) { g.lineWidth = 4; g.beginPath(); g.arc(W - 40, 260, r, 0, Math.PI * 2); g.stroke(); }
+    g.globalAlpha = 1;
+    const fit = (text, max) => {
+      if (g.measureText(text).width <= max) return text;
+      let t = text;
+      while (t.length > 1 && g.measureText(t + '…').width > max) t = t.slice(0, -1);
+      return t.trimEnd() + '…';
+    };
+    const live = w.year === new Date().getFullYear();
+    g.fillStyle = ink; g.textBaseline = 'alphabetic';
+    g.font = `700 40px ${body}`; g.fillText('Liner Notes', 90, 150);
+    g.font = `800 210px ${display}`; g.fillText(String(w.year), 80, 380);
+    g.font = `700 52px ${display}`; g.fillText(live ? 'so far, wrapped' : 'wrapped', 90, 460);
+
+    const col = (title, rows, x, y) => {
+      g.font = `700 38px ${body}`; g.globalAlpha = .85; g.fillText(title, x, y); g.globalAlpha = 1;
+      rows.forEach((r, i) => {
+        const yy = y + 90 + i * 78;
+        g.font = `800 46px ${display}`; g.fillText(String(i + 1), x, yy);
+        let sz = 42;
+        do { g.font = `700 ${sz}px ${body}`; } while (g.measureText(r).width > 360 && (sz -= 2) >= 32);
+        g.fillText(fit(r, 360), x + 54, yy);
+      });
+    };
+    col('Top artists', w.artists.map(a => a.name), 90, 640);
+    col('Top songs', w.tracks.map(t => t.name), 570, 640);
+
+    g.fillStyle = accent2; g.globalAlpha = .18; g.fillRect(90, 1150, W - 180, 2); g.globalAlpha = 1; g.fillStyle = ink;
+    // Shrink long names before cutting them off.
+    const stat = (label, value, x, y, size) => {
+      g.font = `700 38px ${body}`; g.globalAlpha = .85; g.fillText(label, x, y); g.globalAlpha = 1;
+      let sz = size;
+      do { g.font = `800 ${sz}px ${display}`; } while (g.measureText(value).width > 420 && (sz -= 4) >= 40);
+      g.fillText(fit(value, 420), x, y + size + 10);
+    };
+    stat('Minutes listened', minutes(w.ms), 90, 1250, 96);
+    stat(w.albums.length ? 'Top album' : 'Artists played', w.albums.length ? w.albums[0].name : fmtN(w.artistCount), 570, 1250, w.albums.length ? 56 : 96);
+    stat('Top artist', w.top.name, 90, 1520, 64);
+    stat('Song of the year', w.topTrack ? w.topTrack.name : '—', 570, 1520, 64);
+    g.font = `400 34px ${body}`; g.globalAlpha = .7;
+    g.fillText(`${fmtN(w.plays)} plays · ${fmtN(w.artistCount)} artists · ${fmtN(w.days)} days with music`, 90, 1800);
+    return new Promise(res => c.toBlob(res, 'image/png'));
+  }
+
+  async function saveWrappedImage() {
+    const msg = $('wrSaveMsg'), btn = $('wrSave');
+    btn.disabled = true; msg.textContent = 'Making your image…';
+    try {
+      const blob = await wrappedImage(wr.data);
+      const name = `liner-notes-${wr.data.year}-wrapped.png`;
+      const file = typeof File !== 'undefined' ? new File([blob], name, { type: 'image/png' }) : null;
+      if (file && navigator.canShare && navigator.canShare({ files: [file] }) && matchMedia('(pointer:coarse)').matches) {
+        try { await navigator.share({ files: [file], title: `My ${wr.data.year} in music` }); msg.textContent = ''; return; }
+        catch (e) { if (e && e.name === 'AbortError') { msg.textContent = ''; return; } }
+      }
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob); a.download = name;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+      msg.textContent = 'Saved ' + name + '.';
+    } catch (e) {
+      msg.textContent = 'Couldn\'t make the image in this browser.';
+    } finally { btn.disabled = false; }
+  }
+
+  function renderWrappedCta(hist) {
+    const y = wrappedYear(hist);
+    const live = y === new Date().getFullYear();
+    $('wrappedCta').hidden = !y;
+    if (!y) return;
+    $('wrappedBtn').textContent = `Play your ${y} Wrapped`;
+    $('wrappedBtn').dataset.wrapped = y;
+    $('wrappedNote').textContent = live ? 'Covers January 1 to today.' : '';
   }
 
   const relTime = ms => {
@@ -1257,6 +1628,10 @@ if (typeof module !== 'undefined') module.exports = Core;
   document.addEventListener('drop', e => { if (!drop.contains(e.target)) { e.preventDefault(); ingest(e.dataTransfer.files); } });
 
   document.addEventListener('click', e => {
+    const wb = e.target.closest('[data-wrapped]');
+    if (wb) { openWrapped(wb.dataset.wrapped); return; }
+    if (e.target.closest('#wrSave')) { saveWrappedImage(); return; }
+    if (e.target.closest('#wrAgain')) { showWrappedSlide(0); return; }
     const yb = e.target.closest('[data-year]');
     if (yb) { setYear(yb.dataset.year); return; }
     const tb = e.target.closest('[data-tab]');
@@ -1306,9 +1681,27 @@ if (typeof module !== 'undefined') module.exports = Core;
     filterTimer = setTimeout(() => { state.recentFilter = e.target.value; state.recentLimit = 15; renderRecent(); }, 150);
   });
   $('recentMore').addEventListener('click', () => { state.recentLimit += 50; renderRecent(); });
-  window.addEventListener('hashchange', () => { const p = periodFromHash(); if (periodToHash(p) !== periodToHash(state.period)) setPeriod(p); });
+  window.addEventListener('hashchange', () => { if (/[#&]wrapped=/.test(location.hash)) return; const p = periodFromHash(); if (periodToHash(p) !== periodToHash(state.period)) setPeriod(p); });
 
   $('dlgClose').addEventListener('click', () => $('dlg').close());
+  $('wrClose').addEventListener('click', () => $('wrap').close());
+  $('wrPrev').addEventListener('click', () => showWrappedSlide(wr.i - 1));
+  $('wrNext').addEventListener('click', () => { if (wr.i < wr.slides.length - 1) showWrappedSlide(wr.i + 1); });
+  $('wrap').addEventListener('keydown', e => {
+    if (e.target.closest('.wr-actions')) return;
+    if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') { e.preventDefault(); showWrappedSlide(wr.i + 1); }
+    else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); showWrappedSlide(wr.i - 1); }
+    else if (e.key === 'Home') { e.preventDefault(); showWrappedSlide(0); }
+    else if (e.key === 'End') { e.preventDefault(); showWrappedSlide(wr.slides.length - 1); }
+  });
+  let touchX = null;
+  $('wrap').addEventListener('touchstart', e => { touchX = e.touches[0].clientX; }, { passive: true });
+  $('wrap').addEventListener('touchend', e => {
+    if (touchX === null) return;
+    const dx = e.changedTouches[0].clientX - touchX;
+    touchX = null;
+    if (Math.abs(dx) > 50) { e.preventDefault(); showWrappedSlide(wr.i + (dx < 0 ? 1 : -1)); }
+  });
   $('dlg').addEventListener('click', e => { if (e.target === $('dlg')) $('dlg').close(); });
   $('clearBtn').addEventListener('click', async () => {
     if (API) {
@@ -1328,6 +1721,13 @@ if (typeof module !== 'undefined') module.exports = Core;
   const rerender = () => { if (state.records && !$('dash').hidden) render(); };
   try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', rerender); } catch (e) {}
   new MutationObserver(rerender).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+  // Links like …/#wrapped=2025 open straight into that year's story.
+  function openWrappedFromHash() {
+    const m = /[#&]wrapped=(\d{4})/.exec(location.hash);
+    if (m) openWrapped(+m[1]);
+  }
+  window.addEventListener('hashchange', () => { if (state.records) openWrappedFromHash(); });
 
   /* ---------- start ---------- */
   state.period = periodFromHash();
@@ -1356,12 +1756,13 @@ if (typeof module !== 'undefined') module.exports = Core;
       }
       clearTimeout(slow);
       if (!state.records || !state.records.length) showIntake();
+      else openWrappedFromHash();
       setInterval(() => refreshStatus(true), 120000);
       document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshStatus(true); });
       return;
     }
     const saved = await DB.get('records');
-    if (Array.isArray(saved) && saved.length) { state.records = saved; showDash(); render(); }
+    if (Array.isArray(saved) && saved.length) { state.records = saved; showDash(); render(); openWrappedFromHash(); }
     else showIntake();
   })();
 })();

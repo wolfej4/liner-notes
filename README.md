@@ -46,6 +46,20 @@ artists and songs, new artists discovered, and the biggest listening day. Nothin
 with no plays. Monthly is on by default for new accounts; weekly is opt-in. Every email includes a
 one-click unsubscribe link. Anyone can preview their own recap from the account page.
 
+## Wrapped
+
+The dashboard has a Spotify Wrapped-style year in review. Use **Play your Wrapped** under the headline, or
+the **Wrapped** link under any year in the Year by year table. It's a set of full-screen slides: minutes
+listened (with a month-by-month bar and a comparison to the year before), top artist and top five, song of
+the year and top five, the most you played one song in a day, top artist each quarter, new artists
+discovered, listening habits, top album, and podcasts. The last slide is a summary you can save as a
+1080×1920 image, or share straight from a phone.
+
+Wrapped covers January 1 to December 31, or January 1 to today for the current year. From November on, the
+button offers the current year; before that it offers last year. A link ending in `#wrapped=2025` opens that
+year directly. Everything is worked out in the browser from the same history as the rest of the dashboard,
+and it respects the "Count a play after" setting.
+
 ## Settings
 
 Settings saved on the admin page override the container's environment variables. Environment variables
