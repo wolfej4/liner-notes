@@ -288,7 +288,7 @@ dialog.wrapped{width:100vw;height:100%;max-width:none;max-height:none;margin:0;b
 .wr-card{display:grid;grid-template-columns:1fr 1fr;gap:14px 16px}
 .wr-card h3{font-family:var(--body);font-size:.85rem;font-weight:700;margin:0 0 4px;opacity:.85}
 .wr-card ol{margin:0;padding:0;list-style:none;font-weight:700;line-height:1.35;font-size:.98rem}
-.wr-card ol li{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wr-card ol li{overflow-wrap:anywhere;margin-bottom:3px}
 .wr-card .big{font-family:var(--display);font-weight:800;font-size:1.7rem;line-height:1.1}
 .wr-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}
 .wr-actions button{border:1.5px solid var(--wr-ink);background:none;color:inherit;border-radius:999px;padding:8px 16px;cursor:pointer;font-weight:700}
@@ -1756,57 +1756,129 @@ if (typeof module !== 'undefined') module.exports = Core;
     showWrappedSlide(0);
   }
 
-  // A 1080×1920 summary card, sized for phone stories.
+  // A 1080×1920 summary card, sized for phone stories. Song, artist, and album names are shown in full:
+  // they wrap onto extra lines, and the whole card only scales its text down when it wouldn't otherwise fit.
   async function wrappedImage(w) {
     try { await document.fonts.ready; } catch (e) {}
-    const W = 1080, H = 1920, c = document.createElement('canvas');
+    const W = 1080, H = 1920, X = 90, c = document.createElement('canvas');
     c.width = W; c.height = H;
     const g = c.getContext('2d');
-    const [bg, ink] = WR_THEMES[0], [, accent2] = WR_THEMES[3];
+    const [bg, ink] = WR_THEMES[0];
     const display = tok('--display') || 'system-ui', body = tok('--body') || 'system-ui';
+    const live = w.year === new Date().getFullYear();
+
+    // Word-wrap to a width; words too long for a line are split. Past maxLines, the last line ends in "…".
+    const wrap = (text, width, maxLines) => {
+      const lines = [];
+      let line = '';
+      for (const word of String(text).split(/\s+/).filter(Boolean)) {
+        const next = line ? line + ' ' + word : word;
+        if (g.measureText(next).width <= width) { line = next; continue; }
+        if (line) lines.push(line);
+        line = word;
+        while (g.measureText(line).width > width) {
+          let cut = line.length - 1;
+          while (cut > 1 && g.measureText(line.slice(0, cut)).width > width) cut--;
+          lines.push(line.slice(0, cut)); line = line.slice(cut);
+        }
+      }
+      if (line) lines.push(line);
+      if (lines.length > maxLines) {
+        lines.length = maxLines;
+        let last = lines[maxLines - 1];
+        while (last.length > 1 && g.measureText(last + '…').width > width) last = last.slice(0, -1);
+        lines[maxLines - 1] = last.trimEnd() + '…';
+      }
+      return lines.length ? lines : [''];
+    };
+
+    // Lays out (and, with draw, paints) the lists at text scale k. Returns where the content ends.
+    const lists = (k, draw, top = 540) => {
+      const text = (str, x, y, font, alpha = 1) => { if (draw) { g.font = font; g.globalAlpha = alpha; g.fillText(str, x, y); g.globalAlpha = 1; } };
+      let y = top;
+      text('Top songs', X, y, `700 ${36 * k}px ${body}`, .85);
+      y += 62 * k;
+      w.tracks.forEach((t, i) => {
+        g.font = `700 ${42 * k}px ${body}`;
+        const name = wrap(t.name, 830, 3);
+        text(String(i + 1), X, y, `800 ${44 * k}px ${display}`);
+        name.forEach((ln, j) => text(ln, X + 70, y + j * 50 * k, `700 ${42 * k}px ${body}`));
+        y += (name.length - 1) * 50 * k + 42 * k;
+        g.font = `400 ${32 * k}px ${body}`;
+        const by = wrap(t.artist, 830, 2);
+        by.forEach((ln, j) => text(ln, X + 70, y + j * 40 * k, `400 ${32 * k}px ${body}`, .72));
+        y += (by.length - 1) * 40 * k + 62 * k;
+      });
+      y += 24 * k;
+      text('Top artists', X, y, `700 ${36 * k}px ${body}`, .85);
+      y += 62 * k;
+      // Two columns, unless a name needs more than two lines there; then one full-width column.
+      g.font = `700 ${40 * k}px ${body}`;
+      const narrow = w.artists.some(a => wrap(a.name, 360, 9).length > 2);
+      if (narrow) {
+        w.artists.forEach((a, i) => {
+          const name = wrap(a.name, 830, 3);
+          text(String(i + 1), X, y, `800 ${42 * k}px ${display}`);
+          name.forEach((ln, j) => text(ln, X + 70, y + j * 48 * k, `700 ${40 * k}px ${body}`));
+          y += (name.length - 1) * 48 * k + 60 * k;
+        });
+      }
+      const cols = narrow ? [[], []] : [w.artists.slice(0, 3), w.artists.slice(3, 6)];
+      for (let r = 0; r < (narrow ? 0 : 3); r++) {
+        let rowLines = 1;
+        cols.forEach((col, ci) => {
+          const a = col[r];
+          if (!a) return;
+          const x = X + ci * 480;
+          g.font = `700 ${40 * k}px ${body}`;
+          const name = wrap(a.name, 360, 3);
+          rowLines = Math.max(rowLines, name.length);
+          text(String(ci * 3 + r + 1), x, y, `800 ${42 * k}px ${display}`);
+          name.forEach((ln, j) => text(ln, x + 62, y + j * 48 * k, `700 ${40 * k}px ${body}`));
+        });
+        y += (rowLines - 1) * 48 * k + 64 * k;
+      }
+      if (w.albums.length) {
+        const al = w.albums[0];
+        y += 24 * k;
+        text('Top album', X, y, `700 ${36 * k}px ${body}`, .85);
+        y += 62 * k;
+        g.font = `700 ${42 * k}px ${body}`;
+        const name = wrap(al.name, 900, 3);
+        name.forEach((ln, j) => text(ln, X, y + j * 50 * k, `700 ${42 * k}px ${body}`));
+        y += (name.length - 1) * 50 * k + 42 * k;
+        g.font = `400 ${32 * k}px ${body}`;
+        const by = wrap(al.artist, 900, 2);
+        by.forEach((ln, j) => text(ln, X, y + j * 40 * k, `400 ${32 * k}px ${body}`, .72));
+        y += (by.length - 1) * 40 * k + 40 * k;
+      }
+      return y;
+    };
+
+    // Largest text that fits above the bottom row; then share any spare room above the lists.
+    let k = 1;
+    for (const tryK of [1, .94, .88, .82, .76, .7, .64, .58, .52]) { k = tryK; if (lists(k, false) <= 1560) break; }
+    const top = 540 + Math.max(0, Math.min(60, (1560 - lists(k, false)) / 3));
+
     g.fillStyle = bg; g.fillRect(0, 0, W, H);
     g.strokeStyle = ink; g.globalAlpha = .12;
-    for (const r of [180, 330, 470, 620]) { g.lineWidth = 4; g.beginPath(); g.arc(W - 40, 260, r, 0, Math.PI * 2); g.stroke(); }
+    for (const r of [180, 330, 470, 620]) { g.lineWidth = 4; g.beginPath(); g.arc(W - 40, 240, r, 0, Math.PI * 2); g.stroke(); }
     g.globalAlpha = 1;
-    const fit = (text, max) => {
-      if (g.measureText(text).width <= max) return text;
-      let t = text;
-      while (t.length > 1 && g.measureText(t + '…').width > max) t = t.slice(0, -1);
-      return t.trimEnd() + '…';
-    };
-    const live = w.year === new Date().getFullYear();
     g.fillStyle = ink; g.textBaseline = 'alphabetic';
-    g.font = `700 40px ${body}`; g.fillText('Liner Notes', 90, 150);
-    g.font = `800 210px ${display}`; g.fillText(String(w.year), 80, 380);
-    g.font = `700 52px ${display}`; g.fillText(live ? 'so far, wrapped' : 'wrapped', 90, 460);
+    g.font = `700 40px ${body}`; g.fillText('Liner Notes', X, 140);
+    g.font = `800 200px ${display}`; g.fillText(String(w.year), X - 10, 350);
+    g.font = `700 50px ${display}`; g.fillText(live ? 'so far, wrapped' : 'wrapped', X, 425);
+    lists(k, true, top);
 
-    const col = (title, rows, x, y) => {
-      g.font = `700 38px ${body}`; g.globalAlpha = .85; g.fillText(title, x, y); g.globalAlpha = 1;
-      rows.forEach((r, i) => {
-        const yy = y + 90 + i * 78;
-        g.font = `800 46px ${display}`; g.fillText(String(i + 1), x, yy);
-        let sz = 42;
-        do { g.font = `700 ${sz}px ${body}`; } while (g.measureText(r).width > 360 && (sz -= 2) >= 32);
-        g.fillText(fit(r, 360), x + 54, yy);
-      });
-    };
-    col('Top artists', w.artists.map(a => a.name), 90, 640);
-    col('Top songs', w.tracks.map(t => t.name), 570, 640);
-
-    g.fillStyle = accent2; g.globalAlpha = .18; g.fillRect(90, 1150, W - 180, 2); g.globalAlpha = 1; g.fillStyle = ink;
-    // Shrink long names before cutting them off.
-    const stat = (label, value, x, y, size) => {
-      g.font = `700 38px ${body}`; g.globalAlpha = .85; g.fillText(label, x, y); g.globalAlpha = 1;
-      let sz = size;
-      do { g.font = `800 ${sz}px ${display}`; } while (g.measureText(value).width > 420 && (sz -= 4) >= 40);
-      g.fillText(fit(value, 420), x, y + size + 10);
-    };
-    stat('Minutes listened', minutes(w.ms), 90, 1250, 96);
-    stat(w.albums.length ? 'Top album' : 'Artists played', w.albums.length ? w.albums[0].name : fmtN(w.artistCount), 570, 1250, w.albums.length ? 56 : 96);
-    stat('Top artist', w.top.name, 90, 1520, 64);
-    stat('Song of the year', w.topTrack ? w.topTrack.name : '—', 570, 1520, 64);
-    g.font = `400 34px ${body}`; g.globalAlpha = .7;
-    g.fillText(`${fmtN(w.plays)} plays · ${fmtN(w.artistCount)} artists · ${fmtN(w.days)} days with music`, 90, 1800);
+    // Bottom: minutes, and the top album (or artist count), wrapping like everything else.
+    g.globalAlpha = .25; g.fillRect(X, 1590, W - 2 * X, 2); g.globalAlpha = 1;
+    g.font = `700 34px ${body}`; g.globalAlpha = .85; g.fillText('Minutes listened', X, 1660);
+    g.fillText('Artists played', X + 480, 1660); g.globalAlpha = 1;
+    g.font = `800 88px ${display}`; g.fillText(minutes(w.ms), X, 1752);
+    g.fillText(fmtN(w.artistCount), X + 480, 1752);
+    g.font = `400 32px ${body}`; g.globalAlpha = .7;
+    g.fillText(`${fmtN(w.plays)} plays · ${fmtN(w.trackCount)} songs · ${fmtN(w.days)} days with music`, X, 1850);
+    g.globalAlpha = 1;
     return new Promise(res => c.toBlob(res, 'image/png'));
   }
 
