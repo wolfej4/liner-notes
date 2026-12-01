@@ -53,10 +53,7 @@ button,select,input{font:inherit;color:inherit}
 .bar .wrap{display:flex;align-items:center;gap:16px;min-height:60px;flex-wrap:wrap;padding-top:8px;padding-bottom:8px}
 .mark{font-family:var(--display);font-weight:800;font-size:1.2rem;letter-spacing:-.01em;display:flex;align-items:center;gap:9px;white-space:nowrap}
 .mark i{width:20px;height:20px;border-radius:50%;background:radial-gradient(circle,var(--accent) 0 3px,var(--bg) 3.5px 5px,var(--ink) 5.5px 100%);display:inline-block}
-.years{display:flex;gap:4px;overflow-x:auto;flex:1 1 320px;scrollbar-width:thin;padding:2px}
-.yr{border:1px solid transparent;background:none;border-radius:999px;padding:5px 12px;cursor:pointer;white-space:nowrap;color:var(--muted)}
-.yr:hover{color:var(--ink);border-color:var(--line)}
-.yr[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+.bar .tools{margin-left:auto}
 .tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .tools label{color:var(--muted);font-size:.875rem}
 select,.btn{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:6px 10px;cursor:pointer}
@@ -82,7 +79,7 @@ select,.btn{background:var(--surface);border:1px solid var(--line);border-radius
 .fine{font-size:.9rem;color:var(--muted);margin-top:16px}
 
 /* dashboard */
-.hero{padding:48px 0 12px}
+.hero{padding:20px 0 12px}
 .hero h1{font-family:var(--display);font-weight:800;font-size:clamp(2.2rem,5.6vw,4.2rem);line-height:1.02;letter-spacing:-.025em;margin:0 0 12px;max-width:22ch}
 .hero .lede{font-size:1.15rem;color:var(--muted);margin:0;max-width:64ch}
 .ribbon{position:relative;height:240px;margin-top:28px}
@@ -166,9 +163,30 @@ dialog::backdrop{background:rgba(15,17,30,.55)}
 .dlg .chart{position:relative;height:200px;margin:20px 0 8px}
 .close{background:none;border:1px solid var(--line);border-radius:8px;padding:6px 12px;cursor:pointer}
 
-/* period picker */
-.period{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:0 0 18px}
-.period > label{color:var(--muted)}
+/* period picker: one sticky bar with a chip per year, plus other ranges */
+.period{position:sticky;top:var(--bar-h,61px);z-index:4;background:var(--bg);display:flex;flex-wrap:wrap;align-items:center;
+  gap:10px 16px;margin:0 calc(-1 * clamp(16px,4vw,40px));padding:12px clamp(16px,4vw,40px);border-bottom:1px solid transparent;transition:border-color .15s}
+.period.stuck{border-bottom-color:var(--line)}
+@media (max-width:720px){.period{top:env(safe-area-inset-top,0px)}}
+.yr-strip{display:flex;gap:6px;align-items:stretch;flex:0 1 auto;min-width:0;max-width:100%}
+.years{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;flex:0 1 auto;min-width:0;padding:2px;scroll-behavior:smooth}
+.years::-webkit-scrollbar{display:none}
+.yr{display:grid;gap:4px;align-content:center;min-width:72px;padding:6px 12px 7px;border:1px solid var(--line);background:var(--surface);
+  border-radius:12px;cursor:pointer;text-align:left;color:var(--ink);flex:none}
+.yr:hover{border-color:var(--muted)}
+.yr-y{font-family:var(--display);font-weight:700;font-size:1rem;line-height:1.1;white-space:nowrap}
+.yr-m{display:block;height:4px;border-radius:2px;background:var(--surface-2);overflow:hidden}
+.yr-m i{display:block;height:100%;background:var(--accent);border-radius:2px}
+.yr-h{font-size:.75rem;line-height:1;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.yr[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.yr[aria-pressed="true"] .yr-h{color:inherit;opacity:.8}
+.yr[aria-pressed="true"] .yr-m{background:color-mix(in srgb,var(--bg) 25%,transparent)}
+.yr-step{flex:none;width:34px;border:1px solid var(--line);background:var(--surface);border-radius:10px;cursor:pointer;font-size:1.25rem;line-height:1;color:var(--ink)}
+.yr-step:hover:not(:disabled){border-color:var(--muted)}
+.yr-step:disabled{opacity:.35;cursor:default}
+.period-more{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.period{padding-top:16px}
+@media (max-width:720px){.yr-step{display:none}.yr{min-width:64px;padding:5px 10px 6px}}
 .period select,.period input[type=date]{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:6px 10px;color:var(--ink)}
 .period-custom{display:inline-flex;flex-wrap:wrap;align-items:center;gap:8px}
 .period-custom > span{color:var(--muted)}
@@ -284,7 +302,6 @@ dialog.wrapped{width:100vw;height:100%;max-width:none;max-height:none;margin:0;b
 <header class="bar">
   <div class="wrap">
     <div class="mark"><i aria-hidden="true"></i>Liner Notes</div>
-    <nav class="years" id="years" aria-label="Choose a year" hidden></nav>
     <div class="tools" id="tools" hidden>
       <label for="minMs">Count a play after</label>
       <select id="minMs">
@@ -337,18 +354,25 @@ dialog.wrapped{width:100vw;height:100%;max-width:none;max-height:none;margin:0;b
   <!-- Dashboard -->
   <div id="dash" hidden>
     <div class="wrap">
-      <div class="hero">
-        <div class="period">
-          <label for="periodSel">Showing</label>
-          <select id="periodSel"></select>
-          <span class="period-custom" id="periodCustom" hidden>
-            <label for="pFrom" class="vh">From</label><input type="date" id="pFrom">
-            <span>to</span>
-            <label for="pTo" class="vh">To</label><input type="date" id="pTo">
-            <button class="btn" type="button" id="pApply">Show</button>
-          </span>
-          <span class="period-dates" id="periodDates"></span>
+      <div class="period" id="period">
+        <div class="yr-strip">
+          <button class="yr-step" type="button" id="yrPrev" aria-label="Previous year">‹</button>
+          <div class="years" id="years" role="group" aria-label="Choose a year"></div>
+          <button class="yr-step" type="button" id="yrNext" aria-label="Next year">›</button>
         </div>
+        <div class="period-more">
+        <label for="periodSel" class="vh">Other date ranges</label>
+        <select id="periodSel"></select>
+        <span class="period-custom" id="periodCustom" hidden>
+          <label for="pFrom" class="vh">From</label><input type="date" id="pFrom">
+          <span>to</span>
+          <label for="pTo" class="vh">To</label><input type="date" id="pTo">
+          <button class="btn" type="button" id="pApply">Show</button>
+        </span>
+        <span class="period-dates" id="periodDates"></span>
+        </div>
+      </div>
+      <div class="hero">
         <h1 id="headline"></h1>
         <p class="lede" id="lede"></p>
         <p class="wrapped-cta" id="wrappedCta" hidden><button class="btn primary" type="button" id="wrappedBtn"></button><span id="wrappedNote"></span></p>
@@ -919,8 +943,8 @@ if (typeof module !== 'undefined') module.exports = Core;
   }
 
   /* ---------- screens ---------- */
-  function showIntake() { $('loading').hidden = true; $('intake').hidden = false; $('dash').hidden = true; $('years').hidden = true; $('tools').hidden = true; }
-  function showDash() { $('loading').hidden = true; $('intake').hidden = true; $('dash').hidden = false; $('years').hidden = false; $('tools').hidden = false; }
+  function showIntake() { $('loading').hidden = true; $('intake').hidden = false; $('dash').hidden = true; $('tools').hidden = true; }
+  function showDash() { $('loading').hidden = true; $('intake').hidden = true; $('dash').hidden = false; $('tools').hidden = false; }
 
   /* ---------- rendering ---------- */
   function themeCharts() {
@@ -979,12 +1003,48 @@ if (typeof module !== 'undefined') module.exports = Core;
     return color;
   }
 
+  // One chip per year, each with a bar for how much was played that year, so the shape of the
+  // whole history is visible before choosing.
   function renderYears(hist) {
-    const opts = [{ v: null, l: 'All time' }].concat(hist.years.map(y => ({ v: y, l: String(y) })));
-    $('years').innerHTML = opts.map(o =>
-      `<button class="yr" type="button" data-year="${o.v ?? ''}" aria-pressed="${o.v === null ? state.period.kind === 'all' : o.v === state.year}">${o.l}</button>`).join('');
-    const on = $('years').querySelector('[aria-pressed="true"]');
-    if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    const strip = $('years');
+    const hadFocus = strip.contains(document.activeElement);
+    const nowY = new Date().getFullYear();
+    const max = Math.max(...hist.yearList.map(y => y.ms)) || 1;
+    const total = hist.yearList.reduce((a, y) => a + y.ms, 0);
+    const firstT = state.records.find(r => r.k === 'm');
+    const chip = (v, label, ms, pressed, note) =>
+      `<button class="yr" type="button" data-year="${v}" aria-pressed="${pressed}" title="${esc(note)}">
+        <span class="yr-y">${label}</span><span class="yr-m" aria-hidden="true"><i style="width:${v === '' ? 100 : Math.max(3, ms / max * 100).toFixed(1)}%"></i></span>
+        <span class="yr-h">${fmtH(ms)}</span></button>`;
+    strip.innerHTML = chip('', 'All time', total, state.period.kind === 'all', `All time: ${fmtH(total)}`)
+      + hist.yearList.map(y => {
+        const partial = y.y === nowY ? ' so far' : firstT && new Date(firstT.t).getFullYear() === y.y && new Date(firstT.t).getMonth() > 0
+          ? ` (history starts ${monthName(y.y, new Date(firstT.t).getMonth(), 'long')})` : '';
+        return chip(y.y, y.y, y.ms, y.y === state.year, `${y.y}: ${fmtH(y.ms)}${partial}, ${fmtN(y.plays)} plays, top artist ${y.topArtist}`);
+      }).join('');
+    const on = strip.querySelector('[aria-pressed="true"]');
+    // Roving focus: Tab lands on the selected chip, arrow keys move between chips.
+    strip.querySelectorAll('.yr').forEach(b => { b.tabIndex = b === (on || strip.firstElementChild) ? 0 : -1; });
+    if (on) {
+      const left = on.offsetLeft - strip.offsetLeft, right = left + on.offsetWidth;
+      if (left < strip.scrollLeft || right > strip.scrollLeft + strip.clientWidth)
+        strip.scrollLeft = Math.max(0, left - (strip.clientWidth - on.offsetWidth) / 2);
+      if (hadFocus) on.focus({ preventScroll: true });
+    }
+    const ys = hist.years, i = ys.indexOf(state.year);
+    $('yrPrev').disabled = i === 0 || !ys.length;
+    $('yrNext').disabled = i === -1 || i === ys.length - 1;
+    $('yrPrev').setAttribute('aria-label', i > 0 ? `Previous year, ${ys[i - 1]}` : i === -1 && ys.length ? `Go to ${ys[ys.length - 1]}` : 'Previous year');
+    $('yrNext').setAttribute('aria-label', i !== -1 && i < ys.length - 1 ? `Next year, ${ys[i + 1]}` : 'Next year');
+  }
+
+  function stepYear(dir) {
+    const ys = getHist().years;
+    if (!ys.length) return;
+    const i = ys.indexOf(state.year);
+    if (i === -1) { if (dir < 0) setYear(ys[ys.length - 1]); return; }
+    const next = ys[i + dir];
+    if (next != null) setYear(next);
   }
 
   function renderHero(s, hist, hasCharts) {
@@ -1535,21 +1595,14 @@ if (typeof module !== 'undefined') module.exports = Core;
   }
   function setYear(y) { setPeriod(y === '' || y == null ? { kind: 'all' } : { kind: 'year', year: +y }); }
 
-  function selectValue(p) {
-    const Y = new Date().getFullYear();
-    if (p.kind === 'year') return p.year === Y ? 'thisYear' : p.year === Y - 1 ? 'lastYear' : 'y:' + p.year;
-    if (p.kind === 'preset') return p.id;
-    return p.kind;
-  }
+  // Years live on the chips; this menu holds the shorter ranges and custom dates.
   function renderPeriod(hist, range) {
-    const Y = new Date().getFullYear();
-    const years = hist.years.filter(y => y < Y - 1).reverse();
     const sel = $('periodSel');
-    sel.innerHTML = '<option value="all">All time</option>'
-      + PRESETS.map(([id, label]) => `<option value="${id}">${label}</option>`).join('')
-      + (years.length ? '<optgroup label="Earlier years">' + years.map(y => `<option value="y:${y}">${y}</option>`).join('') + '</optgroup>' : '')
+    const onChip = state.period.kind === 'all' || state.period.kind === 'year';
+    sel.innerHTML = `<option value="">${onChip ? 'Other ranges…' : 'Back to a year…'}</option>`
+      + PRESETS.filter(([id]) => id !== 'thisYear' && id !== 'lastYear').map(([id, label]) => `<option value="${id}">${label}</option>`).join('')
       + '<option value="custom">Custom dates…</option>';
-    sel.value = selectValue(state.period);
+    sel.value = state.period.kind === 'preset' ? state.period.id : '';
     const custom = state.period.kind === 'custom' || $('periodCustom').dataset.open === '1';
     $('periodCustom').hidden = !custom;
     if (custom) sel.value = 'custom';
@@ -1658,6 +1711,7 @@ if (typeof module !== 'undefined') module.exports = Core;
   });
   $('periodSel').addEventListener('change', e => {
     const v = e.target.value;
+    if (v === '') { $('periodCustom').dataset.open = ''; if (state.period.kind !== 'year') setPeriod({ kind: 'all' }); else render(); return; }
     if (v === 'custom') {
       $('periodCustom').dataset.open = '1';
       $('periodCustom').hidden = false;
@@ -1667,7 +1721,7 @@ if (typeof module !== 'undefined') module.exports = Core;
       return;
     }
     $('periodCustom').dataset.open = '';
-    setPeriod(v === 'all' ? { kind: 'all' } : v.startsWith('y:') ? { kind: 'year', year: +v.slice(2) } : { kind: 'preset', id: v });
+    setPeriod({ kind: 'preset', id: v });
   });
   const applyCustom = () => {
     if (!$('pFrom').value || !$('pTo').value) { ($('pFrom').value ? $('pTo') : $('pFrom')).focus(); return; }
@@ -1680,6 +1734,27 @@ if (typeof module !== 'undefined') module.exports = Core;
     clearTimeout(filterTimer);
     filterTimer = setTimeout(() => { state.recentFilter = e.target.value; state.recentLimit = 15; renderRecent(); }, 150);
   });
+  $('yrPrev').addEventListener('click', () => stepYear(-1));
+  $('yrNext').addEventListener('click', () => stepYear(1));
+  $('years').addEventListener('keydown', e => {
+    const chips = [...$('years').querySelectorAll('.yr')];
+    const i = chips.indexOf(document.activeElement);
+    if (i === -1) return;
+    const j = e.key === 'ArrowLeft' ? i - 1 : e.key === 'ArrowRight' ? i + 1 : e.key === 'Home' ? 0 : e.key === 'End' ? chips.length - 1 : null;
+    if (j == null || !chips[j]) return;
+    e.preventDefault();
+    chips[j].focus();
+    setYear(chips[j].dataset.year);
+  });
+  // Keep the year bar just under the header, and draw its edge only once it's pinned.
+  const bar = document.querySelector('.bar');
+  const setBarH = () => document.documentElement.style.setProperty('--bar-h', bar.offsetHeight + 'px');
+  setBarH();
+  try { new ResizeObserver(setBarH).observe(bar); } catch (e) { addEventListener('resize', setBarH); }
+  addEventListener('scroll', () => {
+    const p = $('period');
+    p.classList.toggle('stuck', p.getBoundingClientRect().top <= parseFloat(getComputedStyle(p).top) + 0.5 && scrollY > 0);
+  }, { passive: true });
   $('recentMore').addEventListener('click', () => { state.recentLimit += 50; renderRecent(); });
   window.addEventListener('hashchange', () => { if (/[#&]wrapped=/.test(location.hash)) return; const p = periodFromHash(); if (periodToHash(p) !== periodToHash(state.period)) setPeriod(p); });
 
