@@ -51,7 +51,9 @@ async def poll_forever() -> None:
 async def lifespan(_app: FastAPI):
     db.init()
     if auth.user_count() == 0:
-        log.info("No accounts yet. Open %s/setup to create the admin account.", config.get("public_url"))
+        code = auth.setup_code()
+        log.warning("No accounts yet. Open %s/setup and enter this setup code to create the admin account: %s",
+                    config.get("public_url"), code)
     tasks = [asyncio.create_task(poll_forever()), asyncio.create_task(newsletter.loop()),
              asyncio.create_task(metadata.loop())]
     yield
@@ -157,6 +159,7 @@ def setup_page(request: Request):
     if auth.user_count() > 0:
         return RedirectResponse("/login", status_code=303)
     legacy = db.q1("SELECT 1 FROM sqlite_master WHERE type='table' AND name='plays_legacy'") is not None
+    auth.setup_code()  # make sure one exists
     return page("setup.html", request, title="Set up", legacy=legacy, min_password=auth.MIN_PASSWORD,
                 note=address_note(request))
 
@@ -165,10 +168,16 @@ def setup_page(request: Request):
 async def setup(request: Request):
     if auth.user_count() > 0:
         raise HTTPException(403, "Liner Notes is already set up. Sign in instead.")
+    ip = request.client.host if request.client else "?"
+    auth.check_rate(f"setup:{ip}")
     data = await body(request)
+    if not auth.check_setup_code(data.get("code")):
+        auth.note_failure(f"setup:{ip}")
+        raise HTTPException(403, "That setup code isn't right. It's printed in the container's log each time it starts.")
     email = auth.clean_email(data.get("email"))
     password = auth.check_password_rules(data.get("password"))
     uid = auth.create_user(email, data.get("name", ""), password, is_admin=True)
+    db.kv_del("setup_code")
     db.adopt_legacy(uid)
     log.info("admin account created for %s", email)
     return signed_in(request, uid, "/admin")
@@ -189,7 +198,7 @@ async def login(request: Request):
     data = await body(request)
     email = str(data.get("email") or "").strip()
     ip = request.client.host if request.client else "?"
-    auth.check_rate(f"ip:{ip}")
+    auth.check_rate(f"ip:{ip}", limit=20)  # generous, in case many people share an address
     auth.check_rate(f"email:{email.lower()}")
     row = db.q1("SELECT * FROM users WHERE email=?", (email,))
     if not row or not auth.verify_password(str(data.get("password") or ""), row["password_hash"]):
@@ -235,7 +244,7 @@ def invite_page(request: Request, token: str):
                        "Ask the person who invited you for a new link.", status_code=404)
     if config.get("signup_mode") == "closed":
         return message(request, "Sign-up is closed", "The admin has turned off new accounts for now.")
-    return page("join.html", request, title="You're invited", mode="invite", email=inv["email"],
+    return page("join.html", request, title="You're invited", mode="invite", email=inv["email"], invite_token=token,
                 api=f"/api/invite/{token}", min_password=auth.MIN_PASSWORD, **oidc_ctx())
 
 
@@ -279,53 +288,122 @@ async def reset(request: Request, token: str):
 
 # ---------------------------------------------------------------- single sign-on
 
+def _oidc_redirect(request: Request, url: str, nonce: str) -> RedirectResponse:
+    resp = RedirectResponse(url, status_code=303)
+    resp.set_cookie(oidc.STATE_COOKIE, nonce, max_age=oidc.STATE_MAX_AGE, httponly=True, samesite="lax",
+                    secure=auth.request_is_https(request), path="/auth/oidc")
+    return resp
+
+
 @app.get("/auth/oidc/login")
-async def oidc_login(request: Request):
+async def oidc_login(request: Request, invite: str | None = None, link: int = 0):
+    """Start single sign-on: a plain sign-in, accepting an invite (?invite=<invite link token>), or linking
+    the signed-in account (?link=1)."""
     if not oidc.enabled():
         return RedirectResponse("/login", status_code=303)
+    purpose = {}
+    if link:
+        user = auth.current_user(request)
+        if not user:
+            return RedirectResponse("/login", status_code=303)
+        purpose = {"link_user": user["id"]}
+    elif invite:
+        inv = auth.get_token(invite, "invite")
+        if not inv:
+            return message(request, "This invite doesn't work", "It may have expired or already been used. "
+                           "Ask the person who invited you for a new link.", status_code=404)
+        purpose = {"invite": inv["token_hash"]}
     try:
-        return RedirectResponse(await oidc.login_url(), status_code=303)
+        url, nonce = await oidc.login_url(purpose)
     except oidc.OIDCError as e:
         return message(request, "Single sign-on isn't working", str(e), status_code=502,
                        action_url="/login", action_label="Back to sign-in")
+    return _oidc_redirect(request, url, nonce)
 
 
 @app.get("/auth/oidc/callback")
 async def oidc_callback(request: Request, code: str | None = None, state: str | None = None,
                         error: str | None = None):
+    resp = await _oidc_callback(request, code, state, error)
+    resp.delete_cookie(oidc.STATE_COOKIE, path="/auth/oidc")
+    return resp
+
+
+async def _oidc_callback(request: Request, code, state, error):
     back = {"action_url": "/login", "action_label": "Back to sign-in"}
+    label = config.get("oidc_label") or "single sign-on"
     if error:
         return message(request, "Sign-in was cancelled", "Nothing changed.", **back)
     try:
-        info = await oidc.finish(code, state)
+        info = await oidc.finish(code, state, request.cookies.get(oidc.STATE_COOKIE))
     except oidc.OIDCError as e:
         return message(request, "Couldn't sign you in", str(e), status_code=400, **back)
     if auth.user_count() == 0:
         return message(request, "Set up Liner Notes first", "Create the admin account with a password, "
                        "then single sign-on will work.", action_url="/setup", action_label="Set up")
-    row = db.q1("SELECT * FROM users WHERE oidc_sub=?", (info["sub"],))
-    if not row and info["email"] and info["email_verified"]:
-        row = db.q1("SELECT * FROM users WHERE email=?", (info["email"],))
-        if row:
-            if row["oidc_sub"]:
-                return message(request, "Couldn't sign you in", "That email is already linked to a different "
-                               "single sign-on account.", status_code=409, **back)
-            db.run("UPDATE users SET oidc_sub=? WHERE id=?", (info["sub"], row["id"]))
-    if not row:
-        mode = config.get("signup_mode")
-        inv = auth.invite_for_email(info["email"]) if info["email"] and info["email_verified"] else None
-        if mode != "closed" and (inv or (mode == "open" and info["email"])):
-            uid = auth.create_user(info["email"], info["name"], is_admin=bool(inv and inv["is_admin"]),
-                                   oidc_sub=info["sub"])
-            if inv:
-                auth.use_token(inv["token_hash"])
-            return signed_in(request, uid, as_json=False)
-        who = info["email"] or "that account"
-        return message(request, "No account yet", f"There's no Liner Notes account for {who}. "
-                       "Ask the admin for an invite.", status_code=403, **back)
-    if row["disabled"]:
-        return message(request, "Account disabled", "Ask the admin to turn it back on.", status_code=403, **back)
-    return signed_in(request, row["id"], as_json=False)
+    purpose = info["purpose"]
+    linked = db.q1("SELECT * FROM users WHERE oidc_sub=?", (info["sub"],))
+
+    # Linking: only for the account that started it, while still signed in to it.
+    if "link_user" in purpose:
+        user = auth.current_user(request)
+        acct = {"action_url": "/account", "action_label": "Back to your account"}
+        if not user or user["id"] != purpose["link_user"]:
+            return message(request, "Couldn't link your account", "Sign in to the account you want to link, "
+                           "then try again from its account page.", status_code=403, **acct)
+        if linked and linked["id"] != user["id"]:
+            return message(request, "Couldn't link your account", f"That {label} account is already linked to a "
+                           "different Liner Notes account.", status_code=409, **acct)
+        db.run("UPDATE users SET oidc_sub=? WHERE id=?", (info["sub"], user["id"]))
+        return message(request, "Linked", f"You can now sign in with {label}.", **acct)
+
+    # Accepting an invite: having the invite link is what counts, whatever email the provider has.
+    if "invite" in purpose:
+        inv = db.q1("SELECT * FROM tokens WHERE token_hash=? AND kind='invite' AND used_at IS NULL AND expires_at>?",
+                    (purpose["invite"], time.time()))
+        if not inv:
+            return message(request, "This invite doesn't work", "It may have expired or already been used.",
+                           status_code=404, **back)
+        if linked:
+            return message(request, "You already have an account", f"That {label} account is already linked to "
+                           "Liner Notes. Sign in instead.", status_code=409, **back)
+        if config.get("signup_mode") == "closed":
+            return message(request, "Sign-up is closed", "The admin has turned off new accounts for now.", **back)
+        uid = auth.create_user(inv["email"], info["name"], is_admin=bool(inv["is_admin"]), oidc_sub=info["sub"])
+        auth.use_token(inv["token_hash"])
+        return signed_in(request, uid, as_json=False)
+
+    # Plain sign-in: only an account already linked to this provider account. Accounts are never linked by
+    # email, since a provider may let people set any address; people link from their account page instead.
+    if linked:
+        if linked["disabled"]:
+            return message(request, "Account disabled", "Ask the admin to turn it back on.", status_code=403, **back)
+        return signed_in(request, linked["id"], as_json=False)
+    email = info["email"]
+    existing = db.q1("SELECT 1 FROM users WHERE email=?", (email,)) if email else None
+    if existing:
+        return message(request, "Link your account first", f"There's already a Liner Notes account for {email}. "
+                       f"Sign in with your password, then choose Link {label} on your account page.",
+                       status_code=409, **back)
+    mode = config.get("signup_mode")
+    inv = auth.invite_for_email(email) if email and info["email_verified"] else None
+    if mode != "closed" and email and (inv or mode == "open"):
+        uid = auth.create_user(email, info["name"], is_admin=bool(inv and inv["is_admin"]), oidc_sub=info["sub"])
+        if inv:
+            auth.use_token(inv["token_hash"])
+        return signed_in(request, uid, as_json=False)
+    who = email or "that account"
+    return message(request, "No account yet", f"There's no Liner Notes account for {who}. "
+                   "Ask the admin for an invite.", status_code=403, **back)
+
+
+@app.post("/api/account/oidc/unlink")
+def oidc_unlink(request: Request):
+    user = auth.require_user(request)
+    if not user["password_hash"]:
+        raise HTTPException(400, "Set a password first, so you can still sign in afterward.")
+    db.run("UPDATE users SET oidc_sub=NULL WHERE id=?", (user["id"],))
+    return {"message": "Unlinked."}
 
 
 # ---------------------------------------------------------------- Spotify connection
@@ -353,8 +431,13 @@ async def spotify_callback(request: Request, code: str | None = None, state: str
                            error: str | None = None):
     if error:
         return RedirectResponse("/account", status_code=303)
+    user = auth.current_user(request)
+    if not user:
+        return message(request, "Sign in first", "Spotify sent you back here, but you're not signed in to Liner "
+                       f"Notes at this address. Sign in at {config.get('public_url')}, then connect Spotify again.",
+                       status_code=401, action_url="/login", action_label="Sign in")
     try:
-        await spotify.finish_connect(code, state)
+        await spotify.finish_connect(code, state, user["id"])
     except spotify.SpotifyError as e:
         return message(request, "Couldn't connect Spotify", str(e), status_code=400,
                        action_url="/account", action_label="Back to your account")
@@ -537,8 +620,18 @@ def admin_page(request: Request):
         secrets={k: bool(config.get(k)) for k in config.SECRETS},
         spotify_redirect=config.spotify_redirect(), oidc_redirect=config.oidc_redirect(),
         mail_ready=mailer.configured(), newsletter_error=db.kv_get("newsletter_error"), meta=metadata.progress(), now=time.time(),
-        weekdays=newsletter.WEEKDAYS, hour_labels=[hour_label(h) for h in range(24)],
+        weekdays=newsletter.WEEKDAYS, hour_labels=[hour_label(h) for h in range(24)], proxy_note=proxy_note(request),
     )
+
+
+def proxy_note(request: Request) -> str | None:
+    """When requests come through a reverse proxy that isn't in FORWARDED_ALLOW_IPS, every visitor looks
+    like the proxy, which makes the sign-in limits apply to everyone at once."""
+    fwd = [h.strip() for h in request.headers.get("x-forwarded-for", "").split(",") if h.strip()]
+    peer = request.client.host if request.client else None
+    if not fwd or not peer or peer in fwd:
+        return None
+    return peer
 
 
 @app.post("/api/admin/settings")

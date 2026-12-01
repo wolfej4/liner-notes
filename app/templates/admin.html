@@ -2,6 +2,9 @@
 {% block content %}
 <h1>Admin</h1>
 <p class="lede">Settings saved here take priority over the container's environment variables.</p>
+{% if proxy_note %}
+<p class="notice">Requests reach Liner Notes through a reverse proxy at <code>{{ proxy_note }}</code> that it isn't set to trust, so it can't see visitors' real addresses and sign-in limits apply to everyone using the proxy at once. Add <code>FORWARDED_ALLOW_IPS={{ proxy_note }}</code> to the container's environment and recreate it.</p>
+{% endif %}
 
 <section class="block" id="people" aria-labelledby="peopleH">
   <h2 id="peopleH">People</h2>
@@ -108,7 +111,7 @@
         <option value="closed" {% if s.signup_mode == "closed" %}selected{% endif %}>No one new</option>
       </select></div>
     <h3>Single sign-on</h3>
-    <p class="hint">Let people sign in with Pocket ID or another OpenID Connect provider. Existing accounts are matched by email. New people still need an invite unless sign-up is open.</p>
+    <p class="hint">Let people sign in with any OpenID Connect provider. People with an account link it from their account page; invited people can continue with it from their invite link. New people still need an invite unless sign-up is open. Accounts are never matched by email alone, since a provider may let people use any address.</p>
     <div class="field"><span class="label">Redirect URI to register with your provider</span>
       <div class="copyrow"><input type="text" readonly value="{{ oidc_redirect }}" onfocus="this.select()"></div></div>
     <label class="check"><input type="checkbox" name="oidc_enabled" {% if s.oidc_enabled %}checked{% endif %}><span>Show a single sign-on button</span></label>

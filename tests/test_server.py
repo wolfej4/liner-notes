@@ -103,8 +103,12 @@ def client():
     spotify.make_client = lambda timeout=20: httpx.AsyncClient(transport=httpx.MockTransport(fake_spotify), timeout=timeout)
     imports.make_client = lambda timeout=30: httpx.AsyncClient(transport=httpx.MockTransport(fake_scrobbles), timeout=timeout)
     with TestClient(main.app) as c:
-        r = c.post("/api/setup", json={"email": "jacob@example.com", "name": "Jacob", "password": "correct horse 1"}, headers=H)
-        assert r.status_code == 200
+        bad = c.post("/api/setup", json={"email": "jacob@example.com", "name": "Jacob", "password": "correct horse 1",
+                                         "code": "WRONG-CODE-0000"}, headers=H)
+        assert bad.status_code == 403 and main.auth.user_count() == 0
+        r = c.post("/api/setup", json={"email": "jacob@example.com", "name": "Jacob", "password": "correct horse 1",
+                                       "code": main.auth.setup_code().lower().replace("-", " ")}, headers=H)
+        assert r.status_code == 200 and db.kv_get("setup_code") is None
         config.save({"spotify_client_id": "id", "spotify_client_secret": "secret", "lastfm_api_key": "k"})
         yield c
 
@@ -386,3 +390,135 @@ def test_lookups_use_a_connected_persons_sign_in(client):
             asyncio.run(spotify.api_get("/artists/A1"))
     finally:
         APP_TOKEN_REFUSED["on"] = False
+
+
+
+# ---------------------------------------------------------------- security regressions
+
+def test_spotify_connection_only_for_the_person_who_started_it(client):
+    """Someone can't start a Spotify connection and get another person to approve it onto their account."""
+    def fake(req):
+        if req.url.path == "/api/token" and b"authorization_code" in req.content:
+            return httpx.Response(200, json={"access_token": "a", "refresh_token": "r", "expires_in": 3600, "scope": spotify.SCOPE})
+        if req.url.path == "/v1/me":
+            return httpx.Response(200, json={"id": "sp", "display_name": "Someone"})
+        return fake_spotify(req)
+    old = spotify.make_client
+    spotify.make_client = lambda timeout=20: httpx.AsyncClient(transport=httpx.MockTransport(fake), timeout=timeout)
+    try:
+        main.auth.create_user("mallory@example.com", "Mallory", "mallory password 1")
+        main.auth.create_user("victim@example.com", "Victim", "victim password 1")
+        mallory, victim = TestClient(main.app), TestClient(main.app)
+        mallory.post("/api/login", json={"email": "mallory@example.com", "password": "mallory password 1"}, headers=H)
+        victim.post("/api/login", json={"email": "victim@example.com", "password": "victim password 1"}, headers=H)
+        loc = mallory.get("/spotify/connect", follow_redirects=False).headers["location"]
+        state = dict(httpx.URL(loc).params)["state"]
+        r = victim.get(f"/auth/callback?code=c&state={state}", follow_redirects=False)
+        assert r.status_code == 400 and "different Liner Notes account" in r.text
+        assert db.q1("SELECT COUNT(*) FROM spotify WHERE user_id IN (?, ?)", (uid("mallory@example.com"), uid("victim@example.com")))[0] == 0
+        # Signed out, the callback asks you to sign in instead of saving anything.
+        loc = victim.get("/spotify/connect", follow_redirects=False).headers["location"]
+        state = dict(httpx.URL(loc).params)["state"]
+        assert TestClient(main.app).get(f"/auth/callback?code=c&state={state}", follow_redirects=False).status_code == 401
+        # The person who started it can finish it.
+        loc = victim.get("/spotify/connect", follow_redirects=False).headers["location"]
+        state = dict(httpx.URL(loc).params)["state"]
+        assert victim.get(f"/auth/callback?code=c&state={state}", follow_redirects=False).status_code == 303
+        assert db.q1("SELECT user_id FROM spotify WHERE user_id=?", (uid("victim@example.com"),))
+    finally:
+        spotify.make_client = old
+
+
+IDP_USER = {}
+
+
+def idp(req):
+    p = req.url.path
+    if p.endswith("/.well-known/openid-configuration"):
+        return httpx.Response(200, json={"issuer": "https://id.test", "authorization_endpoint": "https://id.test/authorize",
+                                         "token_endpoint": "https://id.test/token", "userinfo_endpoint": "https://id.test/userinfo"})
+    if p == "/token":
+        return httpx.Response(200, json={"access_token": "t"})
+    if p == "/userinfo":
+        return httpx.Response(200, json=IDP_USER)
+    return httpx.Response(404)
+
+
+@pytest.fixture
+def sso(client):
+    from app import oidc
+    real = httpx.AsyncClient
+    oidc.httpx.AsyncClient = lambda **kw: real(transport=httpx.MockTransport(idp), **kw)
+    config.save({"oidc_enabled": True, "oidc_issuer": "https://id.test", "oidc_client_id": "cid", "oidc_client_secret": "sec"})
+    oidc._discovery.clear()
+    yield
+    oidc.httpx.AsyncClient = real
+    config.save({"oidc_enabled": False})
+
+
+def sso_round_trip(browser, start="/auth/oidc/login", cookie=True):
+    loc = browser.get(start, follow_redirects=False).headers["location"]
+    state = dict(httpx.URL(loc).params)["state"]
+    if not cookie:
+        browser.cookies.clear()  # a fresh browser: drop the sign-in cookie only it would have
+    return browser.get(f"/auth/oidc/callback?code=x&state={state}", follow_redirects=False)
+
+
+def test_sso_never_takes_over_an_account_by_email(sso):
+    """A provider user who sets their email to the admin's must not get the admin account, whether or not
+    the provider claims the email is verified."""
+    for verified in (None, True):
+        IDP_USER.clear()
+        IDP_USER.update(sub=f"attacker-{verified}", email="jacob@example.com", name="Not Jacob")
+        if verified is not None:
+            IDP_USER["email_verified"] = verified
+        b = TestClient(main.app)
+        r = sso_round_trip(b)
+        assert r.status_code == 409 and "Link your account first" in r.text
+        assert b.get("/api/status").status_code == 401
+    assert db.q1("SELECT oidc_sub FROM users WHERE email='jacob@example.com'")["oidc_sub"] is None
+
+
+def test_sso_sign_in_is_tied_to_the_browser_that_started_it(sso, client):
+    IDP_USER.clear(); IDP_USER.update(sub="jacob-sub", email="jacob@example.com", email_verified=True)
+    r = sso_round_trip(TestClient(main.app), cookie=False)
+    assert r.status_code == 400 and "different browser" in r.text
+    # A sign-in someone else started can't be finished in another browser.
+    starter, other = TestClient(main.app), TestClient(main.app)
+    loc = starter.get("/auth/oidc/login", follow_redirects=False).headers["location"]
+    state = dict(httpx.URL(loc).params)["state"]
+    assert other.get(f"/auth/oidc/callback?code=x&state={state}", follow_redirects=False).status_code == 400
+
+
+def test_sso_linking_and_invites(sso, client):
+    # Link from the account page while signed in, then sign in with it.
+    IDP_USER.clear(); IDP_USER.update(sub="jacob-sub", email="jacob@other.example", name="Jacob")
+    r = sso_round_trip(client, "/auth/oidc/login?link=1")
+    assert r.status_code == 200 and "Linked" in r.text
+    assert db.q1("SELECT oidc_sub FROM users WHERE email='jacob@example.com'")["oidc_sub"] == "jacob-sub"
+    fresh = TestClient(main.app)
+    assert sso_round_trip(fresh).status_code == 303 and fresh.get("/api/status").json()["user"]["email"] == "jacob@example.com"
+    # The same provider account can't be linked to a second Liner Notes account.
+    other = TestClient(main.app)
+    other.post("/api/login", json={"email": "aaron@example.com", "password": "another password 1"}, headers=H)
+    assert sso_round_trip(other, "/auth/oidc/login?link=1").status_code == 409
+    # Accepting an invite through single sign-on: the invite link is what counts, not the provider's email.
+    raw = client.post("/api/admin/invites", json={"email": "newperson@example.com"}, headers=H).json()["link"].rsplit("/", 1)[1]
+    IDP_USER.clear(); IDP_USER.update(sub="new-sub", email="whatever@else.example", name="New Person")
+    b = TestClient(main.app)
+    assert sso_round_trip(b, f"/auth/oidc/login?invite={raw}").status_code == 303
+    assert b.get("/api/status").json()["user"]["email"] == "newperson@example.com"
+    assert main.auth.get_token(raw, "invite") is None  # used up
+    # Unlinking needs a password to fall back on.
+    assert client.post("/api/account/oidc/unlink", headers=H).status_code == 200
+    assert b.post("/api/account/oidc/unlink", headers=H).status_code == 400
+
+
+def test_proxy_note():
+    class R:
+        def __init__(self, peer, fwd):
+            self.client = type("C", (), {"host": peer})()
+            self.headers = {"x-forwarded-for": fwd} if fwd else {}
+    assert main.proxy_note(R("172.18.0.5", "203.0.113.9")) == "172.18.0.5"  # proxy not trusted
+    assert main.proxy_note(R("203.0.113.9", "203.0.113.9")) is None  # trusted: uvicorn swapped in the visitor
+    assert main.proxy_note(R("192.168.1.20", "")) is None  # no proxy

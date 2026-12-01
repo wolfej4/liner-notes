@@ -63,19 +63,25 @@ Before starting, open `docker-compose.yml` and set:
 
 The compose file publishes the app on port 8089 and keeps its data in a Docker volume named
 `liner-notes-data`. To use a folder on the host instead, change the volume line to `/your/folder:/data`.
+If your reverse proxy runs on the same machine, set `LISTEN=127.0.0.1:8089` so only it can connect.
 
 **Updating:** the image is built from the repository, so run `docker compose up -d --build` after pulling
 changes. A plain `docker compose up -d` keeps using the old image. If you deploy with a tool that redeploys
 from Git (Portainer's **Repository** stacks, for example), add `pull_policy: build` under the service so
 every redeploy rebuilds the image. Portainer's web editor can't build images, so use a Repository stack.
 
-**Reverse proxy:** put Liner Notes behind any HTTPS reverse proxy. It reads `X-Forwarded-Proto`, so session
-cookies are marked secure on HTTPS. It has its own sign-in, so it doesn't need an authenticating proxy;
-if you keep one anyway, people sign in twice unless both use the same identity provider.
+**Reverse proxy:** put Liner Notes behind any HTTPS reverse proxy, and set `FORWARDED_ALLOW_IPS` to the
+proxy's address or network (for example `172.18.0.0/16` for a proxy on a Docker network). Liner Notes only
+believes `X-Forwarded-For` and `X-Forwarded-Proto` from those addresses, so nobody connecting directly can
+pretend to be someone else; if the proxy isn't listed, the admin page says what to set. Liner Notes has
+its own sign-in, so it doesn't need an authenticating proxy; if you keep one anyway, people sign in twice
+unless both use the same identity provider.
 
 ### 2. Create the admin account
 
 Open the site. The first visit goes to a setup page where you create the first account, which is an admin.
+It asks for a setup code, which the container prints in its log when it starts (`docker logs liner-notes`,
+or the container's logs in your Docker tool), so only someone with access to the server can claim it.
 
 ### 3. Connect Spotify
 
@@ -100,7 +106,9 @@ to send them. Invite links work for 7 days.
 - **Email:** add SMTP settings on the admin page. **Send me a test recap** checks everything end to end.
 - **Single sign-on:** create an OpenID Connect client in your identity provider with the redirect URI shown
   on the admin page (`<PUBLIC_URL>/auth/oidc/callback`), then enter the issuer URL, client ID, and secret.
-  Accounts are matched by verified email.
+  People who already have an account choose **Link** on their account page; invited people can choose to
+  continue with single sign-on from their invite link. Accounts are never matched by email alone, since a
+  provider may let people set any address.
 - **Last.fm imports:** create a free API account at <https://www.last.fm/api/account/create> and paste its
   API key (not the shared secret) on the admin page. ListenBrainz imports need no setup.
 
@@ -277,6 +285,8 @@ starting values.
 | `SMTP_FROM` | | From address, such as `Liner Notes <music@example.com>`. |
 | `NEWSLETTER_WEEKDAY` | `0` | Day weekly recaps go out (0 = Monday). |
 | `NEWSLETTER_HOUR` | `8` | Hour emails go out (0 to 23). |
+| `FORWARDED_ALLOW_IPS` | `127.0.0.1` | Reverse proxy addresses or networks to trust for `X-Forwarded-*` headers. |
+| `LISTEN` | `8089` | Where `docker-compose.yml` publishes the app, such as `127.0.0.1:8089` for this machine only. |
 | `PUID` / `PGID` | `1000` | User and group the app runs as. The data folder is handed to them at startup. |
 | `DATA_DIR` | `/data` | Where the database is kept inside the container. |
 
@@ -284,8 +294,10 @@ The container listens on port 8080 and has a health check at `/healthz`.
 
 ## Accounts and security
 
+- **Setup:** creating the first account needs the one-time setup code from the container's log.
 - **Sign-in:** email and password (scrypt-hashed, at least 10 characters), single sign-on, or both.
-  Sign-in is throttled after 5 failed attempts in 15 minutes. Sessions last 30 days.
+  Sign-in is throttled after 5 failed attempts for one email, or 20 from one address, in 15 minutes.
+  Sessions last 30 days. Each single sign-on attempt is tied to the browser that started it.
 - **Sign-up:** invite only by default. It can also be open to anyone who can reach the page, or closed.
 - **Admins** can invite people, make or remove admins, disable accounts (which signs them out and pauses
   sync), create password links (valid for 2 days), and delete accounts along with their history.
@@ -293,6 +305,7 @@ The container listens on port 8080 and has a health check at `/healthz`.
   on their account page.
 - Requests that change anything require a custom header that other sites can't send, which blocks
   cross-site request forgery. Personal tokens only work for the read-only stats API.
+- A Spotify connection is only saved to the signed-in account that started it.
 
 ## Spotify's limits
 

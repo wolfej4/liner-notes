@@ -11,8 +11,8 @@
 <p class="lede">See every year of your Spotify listening, and get a recap by email if you'd like.</p>
 {% endif %}
 {% if oidc and mode != "reset" %}
-<a class="btn primary wide" href="/auth/oidc/login">Continue with {{ oidc_label }}</a>
-{% if mode == "invite" %}<p class="hint">Use the {{ oidc_label }} account with the email {{ email }}.</p>{% endif %}
+<a class="btn primary wide" href="/auth/oidc/login{% if mode == 'invite' %}?invite={{ invite_token }}{% endif %}">Continue with {{ oidc_label }}</a>
+{% if mode == "invite" %}<p class="hint">Your account will use {{ email }}, whichever {{ oidc_label }} account you continue with.</p>{% endif %}
 <div class="or">or set a password</div>
 {% endif %}
 <form data-api="{{ api }}">

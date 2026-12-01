@@ -85,11 +85,15 @@ async def _token_request(data: dict, user_id: int | None = None) -> dict:
     return r.json()
 
 
-async def finish_connect(code: str, state: str) -> int:
+async def finish_connect(code: str, state: str, user_id: int) -> int:
+    """Save the connection, but only for the signed-in person who started it: otherwise someone could start a
+    connection and get another person to approve it, attaching that person's Spotify to their account."""
     st = db.pop_state(state, "spotify")
     if not st or not code:
         raise SpotifyError("This Spotify sign-in link expired. Go back and select Connect Spotify again.")
-    user_id = st["user_id"]
+    if st["user_id"] != user_id:
+        raise SpotifyError("This Spotify connection was started from a different Liner Notes account. "
+                           "Select Connect Spotify on your own account page to connect yours.")
     tok = await _token_request({"grant_type": "authorization_code", "code": code,
                                 "redirect_uri": config.spotify_redirect()})
     async with make_client(15) as client:

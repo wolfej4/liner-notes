@@ -117,16 +117,36 @@ def require_admin(request: Request) -> dict:
 _failures: dict[str, list[float]] = {}
 
 
-def check_rate(key: str) -> None:
+def check_rate(key: str, limit: int = 5) -> None:
     now = time.time()
     recent = [t for t in _failures.get(key, []) if now - t < 900]
     _failures[key] = recent
-    if len(recent) >= 5:
+    if len(recent) >= limit:
         raise HTTPException(429, "Too many sign-in attempts. Try again in 15 minutes.")
 
 
 def note_failure(key: str) -> None:
     _failures.setdefault(key, []).append(time.time())
+
+
+# ---------------------------------------------------------------- first-run setup
+
+_CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"  # no 0/O or 1/I to mix up
+
+
+def setup_code() -> str:
+    """The one-time code needed to create the first (admin) account. It's printed in the container log, so only
+    someone who can see the server's logs can claim a new install, not whoever finds the page first."""
+    code = db.kv_get("setup_code")
+    if not code:
+        code = "-".join("".join(secrets.choice(_CODE_CHARS) for _ in range(4)) for _ in range(3))
+        db.kv_set("setup_code", code)
+    return code
+
+
+def check_setup_code(entered) -> bool:
+    norm = lambda v: re.sub(r"[^A-Z0-9]", "", str(v or "").upper())
+    return bool(entered) and hmac.compare_digest(norm(entered), norm(setup_code()))
 
 
 # ---------------------------------------------------------------- users

@@ -150,8 +150,20 @@
     <div class="field"><label for="new">New password</label><input id="new" name="new" type="password" autocomplete="new-password" minlength="{{ min_password }}" required></div>
     <div><button class="btn" type="submit">Save password</button><div class="form-msg" role="status"></div></div>
   </form>
-  {% if oidc %}<p class="hint">{% if user.oidc_sub %}Your account is linked to {{ oidc_label }}.{% else %}You can also sign in with {{ oidc_label }} if it uses {{ user.email }}.{% endif %}</p>{% endif %}
 </section>
+
+{% if oidc %}
+<section class="block" aria-labelledby="ssoH">
+  <h2 id="ssoH">{{ oidc_label }}</h2>
+  {% if user.oidc_sub %}
+  <p class="hint">Your account is linked: you can sign in with {{ oidc_label }}.</p>
+  {% if user.password_hash %}<div class="actions"><button class="btn" type="button" data-post="/api/account/oidc/unlink" data-reload data-confirm="Unlink {{ oidc_label }}? You'll sign in with your password.">Unlink {{ oidc_label }}</button></div>{% endif %}
+  {% else %}
+  <p class="hint">Link your {{ oidc_label }} account to sign in with it. You'll sign in there, then come back here.</p>
+  <div class="actions"><a class="btn" href="/auth/oidc/login?link=1">Link {{ oidc_label }}</a></div>
+  {% endif %}
+</section>
+{% endif %}
 <script>
 // Keep the import status fresh while one is running.
 (() => {
