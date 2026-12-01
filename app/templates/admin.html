@@ -71,6 +71,31 @@
     <div><button class="btn" type="submit">Save Spotify settings</button><div class="form-msg" role="status"></div></div>
   </form>
   <div class="actions"><button class="btn small" type="button" data-post="/api/admin/sync-all">Sync everyone now</button></div>
+
+  <h3 id="artwork">Artwork and genres</h3>
+  <p class="hint">Liner Notes looks up album covers, artist photos, and genres from Spotify in the background, most-played first. Spotify's development mode only allows looking things up one at a time, so a big history takes a few days to fill in. Results are shared by everyone here. New-release emails need this on.</p>
+  {% set t = meta.tracks %}{% set a = meta.artists %}
+  <p class="status-line" style="margin-top:12px"><i class="dot {{ 'bad' if meta.error else 'ok' }}"></i>
+    Songs: {{ (t.tried or 0)|num }} of {{ (t.total or 0)|num }} looked up, {{ (t.found or 0)|num }} with artwork. Artists: {{ (a.tried or 0)|num }} of {{ (a.total or 0)|num }}, {{ (a.found or 0)|num }} with photos.</p>
+  {% if meta.error %}<p class="notice bad">{{ meta.error }}</p>{% endif %}
+  {% if meta.paused_until and meta.paused_until > now %}<p class="hint">Paused at Spotify's request until {{ meta.paused_until|when }}.</p>{% endif %}
+  <form data-api="/api/admin/settings">
+    <label class="check"><input type="checkbox" name="artwork" {% if s.artwork %}checked{% endif %}><span>Look up artwork and genres<small>About 360 requests an hour at most, and none once everything's been looked up.</small></span></label>
+    <div class="actions">
+      <button class="btn" type="submit">Save</button>
+      <button class="btn" type="button" data-post="/api/admin/artwork-now">Look some up now</button>
+    </div>
+    <div class="form-msg" role="status"></div>
+  </form>
+</section>
+
+<section class="block" id="imports" aria-labelledby="impH">
+  <h2 id="impH">Imports</h2>
+  <p class="hint">People can bring in Last.fm or ListenBrainz scrobbles from before their Spotify history from their account page. ListenBrainz needs nothing here. Last.fm needs a free API key: <a href="https://www.last.fm/api/account/create" target="_blank" rel="noopener">create an API account</a> and paste its API key (not the shared secret).</p>
+  <form data-api="/api/admin/settings" class="grid">
+    <div class="field"><label for="lfKey">Last.fm API key</label><input id="lfKey" name="lastfm_api_key" type="password" autocomplete="new-password" placeholder="{{ 'Saved. Leave blank to keep.' if secrets.lastfm_api_key else '' }}"></div>
+    <div><button class="btn" type="submit">Save</button><div class="form-msg" role="status"></div></div>
+  </form>
 </section>
 
 <section class="block" id="signin" aria-labelledby="siH">
@@ -138,5 +163,8 @@
     <button class="btn" type="submit">Save general settings</button>
     <div class="form-msg" role="status"></div>
   </form>
+  <h3>Backup</h3>
+  <p class="hint">A copy of the whole database: everyone's accounts, history, and settings, including saved secrets, so keep it somewhere safe. To restore, stop the container and put the file in the data volume as <code>liner-notes.db</code>.</p>
+  <div class="actions"><a class="btn" href="/admin/backup" download>Download a backup</a></div>
 </section>
 {% endblock %}

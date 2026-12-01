@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Compare</h1>
+{% if not user.share_stats %}
+<p class="lede">See how your listening lines up with the other people here: a taste match, the artists you share, who found them first, and a monthly leaderboard.</p>
+<p class="notice">Turn on sharing to compare. Only people who share can see each other, and they see totals and artists, never your play-by-play history.</p>
+<form data-api="/api/account/sharing" data-reload>
+  <input type="hidden" name="share" value="1">
+  <button class="btn primary" type="submit">Share my stats and compare</button>
+  <div class="form-msg" role="status"></div>
+</form>
+{% elif not people %}
+<p class="lede">No one else here is sharing their stats yet. Once someone turns on sharing from their account page, you'll be able to compare.</p>
+{% else %}
+<p class="lede">Your listening next to someone else's. Artists only; no one sees your play-by-play history.</p>
+<form class="cmp-pick" method="get" action="/compare">
+  <div class="field"><label for="person">Compare with</label>
+    <select id="person" name="person" onchange="this.form.submit()">
+      {% for p in people %}<option value="{{ p.id }}" {% if other and p.id == other.id %}selected{% endif %}>{{ p.name }}</option>{% endfor %}
+    </select></div>
+  <div class="field"><label for="range">Period</label>
+    <select id="range" name="range" onchange="this.form.submit()">
+      {% for k, label in ranges %}<option value="{{ k }}" {% if k == range_key %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select></div>
+  <noscript><button class="btn" type="submit">Show</button></noscript>
+</form>
+
+{% set r = result %}
+<section class="block" aria-labelledby="matchH">
+  <h2 id="matchH" class="visually-hidden">Taste match</h2>
+  {% if not r.my_ms or not r.their_ms %}
+  <p class="notice">{{ "You don't" if not r.my_ms else other.name ~ " doesn't" }} have any music {{ r.label }} yet. Try a longer period.</p>
+  {% else %}
+  <div class="score"><b>{{ r.score }}%</b><span>taste match with {{ other.name }} {{ r.label }}. You share {{ r.shared_count|num }} of your {{ r.my_count|num }} artists; they played {{ r.their_count|num }}.</span></div>
+  <p class="hint">You listened for {{ r.my_ms|hours }}, {{ other.name }} for {{ r.their_ms|hours }}. The match weighs artists by how much each of you played them.</p>
+  {% endif %}
+</section>
+
+{% if r.both %}
+<section class="block" aria-labelledby="bothH">
+  <h2 id="bothH">What you both play</h2>
+  <p class="hint" style="margin-bottom:14px">Ranked by how big a part of both your listening they are, with who heard them first.</p>
+  <p class="legend2"><span><b style="background:var(--accent)"></b>You</span><span><b style="background:var(--ok)"></b>{{ other.name }}</span></p>
+  {% set peak = [r.both|map(attribute="me")|max, r.both|map(attribute="them")|max]|max %}
+  {% for a in r.both %}
+  <div class="duo">
+    <div><strong>{{ a.name }}</strong>
+      {% if a.first and a.first.me and a.first.them %}<small>{% if a.first.me <= a.first.them %}You found them first, {{ (a.first.me / 1000)|day }}{% else %}{{ other.name }} found them first, {{ (a.first.them / 1000)|day }}{% endif %}</small>{% endif %}</div>
+    <div><div class="bar2" title="You: {{ a.me|hours }}"><i style="width:{{ (100 * a.me / peak)|round(1) }}%;background:var(--accent)"></i></div><small>{{ a.me|hours }}</small></div>
+    <div><div class="bar2" title="{{ other.name }}: {{ a.them|hours }}"><i style="width:{{ (100 * a.them / peak)|round(1) }}%;background:var(--ok)"></i></div><small>{{ a.them|hours }}</small></div>
+  </div>
+  {% endfor %}
+</section>
+{% endif %}
+
+{% if r.my_top or r.their_top %}
+<section class="block" aria-labelledby="topsH">
+  <h2 id="topsH">Top artists side by side</h2>
+  <div class="cols" style="margin-top:12px">
+    <div><h3>You</h3><ol class="plain">{% for a in r.my_top %}<li class="{{ 'shared' if a.shared }}"><span>{{ a.name }}</span><span>{{ a.ms|hours }}</span></li>{% endfor %}</ol></div>
+    <div><h3>{{ other.name }}</h3><ol class="plain">{% for a in r.their_top %}<li class="{{ 'shared' if a.shared }}"><span>{{ a.name }}</span><span>{{ a.ms|hours }}</span></li>{% endfor %}</ol></div>
+  </div>
+</section>
+{% endif %}
+
+{% if r.for_me or r.for_them %}
+<section class="block" aria-labelledby="swapH">
+  <h2 id="swapH">Worth swapping</h2>
+  <p class="hint" style="margin-bottom:6px">Artists one of you plays a lot that the other has never played.</p>
+  <div class="cols">
+    {% if r.for_me %}<div><h3>From {{ other.name }}, new to you</h3><ol class="plain">{% for a in r.for_me %}<li><span>{{ a.name }}</span><span>{{ a.ms|hours }}</span></li>{% endfor %}</ol></div>{% endif %}
+    {% if r.for_them %}<div><h3>From you, new to {{ other.name }}</h3><ol class="plain">{% for a in r.for_them %}<li><span>{{ a.name }}</span><span>{{ a.ms|hours }}</span></li>{% endfor %}</ol></div>{% endif %}
+  </div>
+</section>
+{% endif %}
+{% endif %}
+
+{% if board and board.rows|length > 1 %}
+<section class="block" aria-labelledby="boardH">
+  <h2 id="boardH">Leaderboard {{ board.label }}</h2>
+  <p class="hint" style="margin-bottom:12px">Everyone who shares, by hours of music this month.</p>
+  <div class="table-scroll">
+  <table class="board">
+    <thead><tr><th scope="col"><span class="visually-hidden">Rank</span></th><th scope="col">Person</th><th scope="col">Hours</th><th scope="col">Plays</th><th scope="col">Top artist</th></tr></thead>
+    <tbody>
+    {% for row in board.rows %}
+    <tr class="{{ 'me' if row.id == user.id }}"><td class="rank">{{ loop.index }}</td><td>{{ row.name }}{% if row.id == user.id %} <span class="tag">You</span>{% endif %}</td>
+      <td>{{ row.ms|hours }}</td><td>{{ row.plays|num }}</td><td>{{ row.top or "—" }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+{% endif %}
+{% endblock %}

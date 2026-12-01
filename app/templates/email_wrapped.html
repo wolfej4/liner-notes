@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Your {{ year }} Wrapped</title></head>
+<body style="margin:0;padding:0;background:#EDEFF5;color:#1B1E30;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#EDEFF5;">
+<tr><td align="center" style="padding:28px 12px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#1B1E30;color:#F2A541;border-radius:14px;">
+  <tr><td style="padding:28px 28px 0;font-size:14px;font-weight:700;">Liner Notes</td></tr>
+  <tr><td style="padding:14px 28px 0;">
+    <div style="font-size:56px;line-height:1;font-weight:800;letter-spacing:-1.5px;">{{ year }}</div>
+    <div style="font-size:22px;font-weight:700;margin-top:6px;">Your Wrapped is ready</div>
+    <div style="font-size:16px;color:#EDE9E1;margin-top:14px;line-height:1.5;">{{ minutes }} minutes of music so far this year, across {{ data.plays|num }} plays of {{ data.artist_count|num }} artists.</div>
+  </td></tr>
+  {% if data.artists %}
+  <tr><td style="padding:24px 28px 0;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
+      <td valign="top" width="50%" style="padding-right:10px;color:#EDE9E1;font-size:15px;line-height:1.6;">
+        <div style="color:#F2A541;font-weight:700;font-size:14px;margin-bottom:4px;">Top artists</div>
+        {% for a in data.artists %}{{ loop.index }}. {{ a.name }}<br>{% endfor %}
+      </td>
+      <td valign="top" width="50%" style="color:#EDE9E1;font-size:15px;line-height:1.6;">
+        <div style="color:#F2A541;font-weight:700;font-size:14px;margin-bottom:4px;">Top songs</div>
+        {% for t in data.tracks %}{{ loop.index }}. {{ t.name }}<br>{% endfor %}
+      </td>
+    </tr></table>
+  </td></tr>
+  {% endif %}
+  {% if data.new_count %}
+  <tr><td style="padding:18px 28px 0;color:#EDE9E1;font-size:15px;">You found {{ data.new_count|num }} new artist{{ "s" if data.new_count != 1 }}, led by <strong>{{ data.new_top }}</strong>.</td></tr>
+  {% endif %}
+  <tr><td style="padding:28px 28px 30px;">
+    <a href="{{ wrapped }}" style="display:inline-block;background:#F2A541;color:#1B1E30;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:999px;">Play your {{ year }} Wrapped</a>
+  </td></tr>
+</table>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;">
+  <tr><td style="padding:16px 8px;font-size:12px;line-height:1.5;color:#565B74;">
+    You're getting this once a year because Wrapped emails are on for {{ user.email }}.
+    <a href="{{ account }}" style="color:#565B74;">Change email settings</a> or <a href="{{ unsubscribe }}" style="color:#565B74;">unsubscribe from all Liner Notes emails</a>.
+  </td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>

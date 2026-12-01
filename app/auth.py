@@ -183,3 +183,29 @@ def invite_for_email(email: str):
     row = db.q1("SELECT * FROM tokens WHERE kind='invite' AND email=? COLLATE NOCASE AND used_at IS NULL"
                 " AND expires_at>? ORDER BY created_at DESC", (email, time.time()))
     return dict(row) if row else None
+
+
+# ---------------------------------------------------------------- personal access tokens
+
+TOKEN_PREFIX = "ln_"
+
+
+def create_api_token(user_id: int, name: str) -> str:
+    raw = TOKEN_PREFIX + secrets.token_urlsafe(30)
+    db.run("INSERT INTO api_tokens(token_hash, user_id, name, created_at) VALUES(?,?,?,?)",
+           (sha(raw), user_id, (name or "Token").strip()[:60] or "Token", time.time()))
+    return raw
+
+
+def user_from_token(request: Request):
+    """The person behind an `Authorization: Bearer ln_…` header (or ?token=, for tools that can't set headers)."""
+    header = request.headers.get("authorization", "")
+    raw = header[7:].strip() if header.lower().startswith("bearer ") else request.query_params.get("token", "")
+    if not raw.startswith(TOKEN_PREFIX):
+        return None
+    row = db.q1("SELECT u.*, t.token_hash tok FROM api_tokens t JOIN users u ON u.id=t.user_id "
+                "WHERE t.token_hash=? AND u.disabled=0", (sha(raw),))
+    if not row:
+        return None
+    db.run("UPDATE api_tokens SET last_used=? WHERE token_hash=?", (time.time(), row["tok"]))
+    return dict(row)

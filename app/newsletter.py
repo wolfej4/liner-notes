@@ -4,7 +4,7 @@ import logging
 from collections import defaultdict
 from datetime import datetime, timedelta
 
-from . import config, db, mailer
+from . import config, db, mailer, metadata, stats
 from .views import env, hours
 
 log = logging.getLogger("liner-notes")
@@ -90,7 +90,8 @@ def render(user: dict, kind: str, when: datetime | None = None) -> dict:
     headline = "Your week in music" if kind == "week" else f"Your {start:%B} in music"
     subject = f"{headline}: {hours(data['ms'])}" + (f", led by {top}" if top else "")
     public = config.get("public_url")
-    ctx = dict(user=user, kind=kind, data=data, label=label, change=change, headline=headline,
+    throwbacks = stats.throwbacks(user["id"], start, end) if kind == "week" else []
+    ctx = dict(user=user, kind=kind, data=data, label=label, change=change, headline=headline, throwbacks=throwbacks,
                dashboard=public + "/", account=public + "/account",
                unsubscribe=f"{public}/unsubscribe/{user['unsub_token']}",
                busiest_label=(f"{data['busiest']['date']:%A}, {data['busiest']['date']:%B} "
@@ -101,6 +102,43 @@ def render(user: dict, kind: str, when: datetime | None = None) -> dict:
         "text": env.get_template("email_recap.txt").render(**ctx),
         "unsubscribe": ctx["unsubscribe"],
     }
+
+
+def _footer(user: dict) -> dict:
+    public = config.get("public_url")
+    return dict(dashboard=public + "/", account=public + "/account",
+                unsubscribe=f"{public}/unsubscribe/{user['unsub_token']}")
+
+
+def render_wrapped(user: dict, when: datetime | None = None) -> dict:
+    """The once-a-year email that says Wrapped is ready: the year so far, with a link into the story."""
+    now = when or datetime.now(config.tz())
+    start = now.replace(month=1, day=1, hour=0, minute=0, second=0, microsecond=0)
+    end = now.replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=1)
+    data = compute(user["id"], start, end, start.replace(year=start.year - 1))
+    ctx = dict(user=user, data=data, year=start.year, minutes=f"{round(data['ms'] / 60000):,}",
+               wrapped=config.get("public_url") + f"/#wrapped={start.year}", **_footer(user))
+    top = data["artists"][0]["name"] if data["artists"] else None
+    return {"key": str(start.year), "data": data,
+            "subject": f"Your {start.year} Wrapped is ready" + (f": {top} led the way" if top else ""),
+            "html": env.get_template("email_wrapped.html").render(**ctx),
+            "text": env.get_template("email_wrapped.txt").render(**ctx), "unsubscribe": ctx["unsubscribe"]}
+
+
+def render_releases(user: dict, releases: list[dict]) -> dict:
+    ctx = dict(user=user, releases=releases, **_footer(user))
+    first = releases[0]
+    more = f" and {len(releases) - 1} more" if len(releases) > 1 else ""
+    return {"subject": f"New from {first['artist']}{more}",
+            "html": env.get_template("email_releases.html").render(**ctx),
+            "text": env.get_template("email_releases.txt").render(**ctx), "unsubscribe": ctx["unsubscribe"]}
+
+
+async def _send(user: dict, msg: dict, to: str | None = None) -> None:
+    await mailer.send_async(
+        to or user["email"], msg["subject"], msg["text"], msg["html"],
+        headers={"List-Unsubscribe": f"<{msg['unsubscribe']}>", "List-Unsubscribe-Post": "List-Unsubscribe=One-Click"},
+    )
 
 
 async def send_recap(user: dict, kind: str, force: bool = False, to: str | None = None) -> str:
@@ -124,7 +162,35 @@ async def run_due() -> None:
     p = periods(now)
     weekly_due = now.weekday() > send_day or (now.weekday() == send_day and now.hour >= send_hour)
     monthly_due = (now.day > 1 or now.hour >= send_hour) and now.day <= 7
-    users = [dict(u) for u in db.q("SELECT * FROM users WHERE disabled=0 AND (news_weekly=1 OR news_monthly=1)")]
+    users = [dict(u) for u in db.q("SELECT * FROM users WHERE disabled=0 AND "
+                                   "(news_weekly=1 OR news_monthly=1 OR news_wrapped=1 OR news_releases=1)")]
+    # Wrapped: once a year, in the first week of December (when Spotify's comes out).
+    wrapped_due = now.month == 12 and now.day <= 7 and (now.day > 1 or now.hour >= send_hour)
+    today = now.date().isoformat()
+    for user in users:
+        if wrapped_due and user["news_wrapped"] and user["last_wrapped"] != str(now.year):
+            try:
+                msg = render_wrapped(user, now)
+                if msg["data"]["plays"]:
+                    await _send(user, msg)
+                    log.info("sent Wrapped email to %s", user["email"])
+                db.run("UPDATE users SET last_wrapped=? WHERE id=?", (str(now.year), user["id"]))
+            except Exception as e:
+                db.kv_set("newsletter_error", f"{datetime.now(config.tz()):%b %d %I:%M %p}: {e}")
+                log.warning("Wrapped email to %s failed: %s", user["email"], e)
+        if user["news_releases"] and now.hour >= send_hour and user["last_releases"] != today:
+            try:
+                found = metadata.new_releases_for(user["id"], today)
+                if found:
+                    await _send(user, render_releases(user, found))
+                    with db.closing(db.connect()) as con, con:
+                        con.executemany("INSERT OR IGNORE INTO release_sent(user_id, album_id) VALUES(?,?)",
+                                        [(user["id"], r["album_id"]) for r in found])
+                    log.info("sent %d new releases to %s", len(found), user["email"])
+                db.run("UPDATE users SET last_releases=? WHERE id=?", (today, user["id"]))
+            except Exception as e:
+                db.kv_set("newsletter_error", f"{datetime.now(config.tz()):%b %d %I:%M %p}: {e}")
+                log.warning("release email to %s failed: %s", user["email"], e)
     for user in users:
         for kind, due, flag, col in (("week", weekly_due, "news_weekly", "last_weekly"),
                                      ("month", monthly_due, "news_monthly", "last_monthly")):

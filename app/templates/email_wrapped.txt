@@ -1,0 +1,24 @@
+Your {{ year }} Wrapped is ready
+
+{{ minutes }} minutes of music so far this year, across {{ data.plays|num }} plays of {{ data.artist_count|num }} artists.
+
+{% if data.artists %}
+Top artists
+{% for a in data.artists %}
+{{ loop.index }}. {{ a.name }}
+{% endfor %}
+
+Top songs
+{% for t in data.tracks %}
+{{ loop.index }}. {{ t.name }} by {{ t.artist }}
+{% endfor %}
+
+{% endif %}
+{% if data.new_count %}
+You found {{ data.new_count|num }} new artist{{ "s" if data.new_count != 1 }}, led by {{ data.new_top }}.
+
+{% endif %}
+Play your {{ year }} Wrapped: {{ wrapped }}
+
+Change email settings: {{ account }}
+Unsubscribe from all Liner Notes emails: {{ unsubscribe }}

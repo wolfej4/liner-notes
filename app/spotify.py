@@ -14,7 +14,10 @@ from . import config, db
 
 log = logging.getLogger("liner-notes")
 
-SCOPE = "user-read-recently-played"
+SCOPE = "user-read-recently-played user-read-currently-playing playlist-modify-private"
+# Permissions added after the first release. Connections made before then need a reconnect to use them.
+FEATURE_SCOPES = {"user-read-currently-playing": "now playing", "playlist-modify-private": "making playlists"}
+API = "https://api.spotify.com/v1"
 AUTHORIZE_URL = "https://accounts.spotify.com/authorize"
 TOKEN_URL = "https://accounts.spotify.com/api/token"
 RECENT_URL = "https://api.spotify.com/v1/me/player/recently-played"
@@ -29,6 +32,17 @@ NOT_ALLOWLISTED = (
 
 class SpotifyError(Exception):
     pass
+
+
+class RateLimited(SpotifyError):
+    def __init__(self, retry_after: float):
+        super().__init__(f"Spotify asked to wait {int(retry_after)} seconds.")
+        self.retry_after = retry_after
+
+
+def make_client(timeout: float = 20) -> httpx.AsyncClient:
+    """Every request to Spotify goes through a client made here (tests swap in a fake transport)."""
+    return httpx.AsyncClient(timeout=timeout)
 
 
 def configured() -> bool:
@@ -58,7 +72,7 @@ def authorize_url(user_id: int) -> str:
 async def _token_request(data: dict, user_id: int | None = None) -> dict:
     cid, secret = config.get("spotify_client_id"), config.get("spotify_client_secret")
     basic = base64.b64encode(f"{cid}:{secret}".encode()).decode()
-    async with httpx.AsyncClient(timeout=20) as client:
+    async with make_client(20) as client:
         r = await client.post(TOKEN_URL, data=data, headers={"Authorization": f"Basic {basic}"})
     if r.status_code in (400, 401) and "invalid_client" in r.text:
         raise SpotifyError("Spotify rejected the app's client ID or secret. An admin can fix them on the admin page.")
@@ -78,20 +92,23 @@ async def finish_connect(code: str, state: str) -> int:
     user_id = st["user_id"]
     tok = await _token_request({"grant_type": "authorization_code", "code": code,
                                 "redirect_uri": config.spotify_redirect()})
-    async with httpx.AsyncClient(timeout=15) as client:
+    async with make_client(15) as client:
         me = await client.get(ME_URL, headers={"Authorization": f"Bearer {tok['access_token']}"})
     if me.status_code == 403:
         raise SpotifyError(NOT_ALLOWLISTED)
-    name = None
+    name = sp_id = None
     if me.status_code == 200:
         name = me.json().get("display_name") or me.json().get("id")
+        sp_id = me.json().get("id")
     now = time.time()
     db.run(
         "INSERT INTO spotify(user_id, access_token, refresh_token, expires_at, consented_at, display_name,"
-        " needs_reconnect, last_error) VALUES(?,?,?,?,?,?,0,NULL) ON CONFLICT(user_id) DO UPDATE SET"
+        " needs_reconnect, last_error, scopes, sp_user_id) VALUES(?,?,?,?,?,?,0,NULL,?,?) ON CONFLICT(user_id) DO UPDATE SET"
         " access_token=excluded.access_token, refresh_token=excluded.refresh_token, expires_at=excluded.expires_at,"
-        " consented_at=excluded.consented_at, display_name=excluded.display_name, needs_reconnect=0, last_error=NULL",
-        (user_id, tok["access_token"], tok["refresh_token"], now + int(tok.get("expires_in", 3600)), now, name),
+        " consented_at=excluded.consented_at, display_name=excluded.display_name, needs_reconnect=0, last_error=NULL,"
+        " scopes=excluded.scopes, sp_user_id=excluded.sp_user_id",
+        (user_id, tok["access_token"], tok["refresh_token"], now + int(tok.get("expires_in", 3600)), now, name,
+         tok.get("scope", ""), sp_id),
     )
     await sync_user(user_id)
     return user_id
@@ -129,7 +146,7 @@ def rows_from_recent(items):
         artists = track.get("artists") or []
         artist = (artists[0] or {}).get("name") if artists else None
         rows.append([t, int(track.get("duration_ms") or 0), "m", track["name"], artist or "Unknown artist",
-                     (track.get("album") or {}).get("name") or "", "", "", 0, 0, 0, SOURCE_API])
+                     (track.get("album") or {}).get("name") or "", "", "", 0, 0, 0, SOURCE_API, track.get("id") or ""])
     return rows
 
 
@@ -146,7 +163,7 @@ async def sync_user(user_id: int) -> dict:
             return {"ok": False, "error": "Spotify needs to be reconnected."}
         try:
             token = await _access_token(user_id)
-            async with httpx.AsyncClient(timeout=20) as client:
+            async with make_client(20) as client:
                 r = await client.get(RECENT_URL, params={"limit": 50}, headers={"Authorization": f"Bearer {token}"})
             if r.status_code == 401:
                 _update(user_id, expires_at=0)
@@ -172,6 +189,8 @@ async def sync_user(user_id: int) -> dict:
             return {"ok": False, "error": msg}
 
         rows = rows_from_recent(items)
+        from .metadata import remember_tracks  # artwork comes along with recent plays for free
+        remember_tracks([(it or {}).get("track") for it in items])
         newest_before = conn["api_newest"] or 0
         gaps = json.loads(conn["gaps"] or "[]")
         if rows and newest_before and len(items) >= 50:
@@ -192,6 +211,85 @@ async def sync_all() -> None:
         await sync_user(row["user_id"])
 
 
+def missing_scopes(user_id: int) -> list[str]:
+    """Features this person's connection can't use until they reconnect (it predates the permission)."""
+    conn = connection(user_id) or {}
+    if not conn.get("refresh_token") or conn.get("needs_reconnect"):
+        return []
+    have = set((conn.get("scopes") or "").split())
+    return [label for scope, label in FEATURE_SCOPES.items() if scope not in have]
+
+
+# ---------------------------------------------------------------- catalog lookups and player
+
+_app_token = {"token": None, "expires": 0.0}
+
+
+async def app_token() -> str:
+    """A client-credentials token for catalog lookups (artwork, genres, releases), shared by everyone."""
+    if _app_token["token"] and _app_token["expires"] - 60 > time.time():
+        return _app_token["token"]
+    tok = await _token_request({"grant_type": "client_credentials"})
+    _app_token.update(token=tok["access_token"], expires=time.time() + int(tok.get("expires_in", 3600)))
+    return tok["access_token"]
+
+
+async def api_get(path: str, params: dict | None = None, user_id: int | None = None):
+    """GET from the Web API with this person's token, or the app's. Returns parsed JSON, None for 404,
+    and raises RateLimited on 429 so callers can back off."""
+    token = await (_access_token(user_id) if user_id is not None else app_token())
+    async with make_client(20) as client:
+        r = await client.get(API + path, params=params, headers={"Authorization": f"Bearer {token}"})
+    if r.status_code == 429:
+        raise RateLimited(float(r.headers.get("retry-after") or 30))
+    if r.status_code == 404:
+        return None
+    if r.status_code == 401 and user_id is None:
+        _app_token["token"] = None
+    if r.status_code == 204:
+        return None
+    if r.status_code != 200:
+        raise SpotifyError(f"Spotify returned status {r.status_code} for {path.split('?')[0]}.")
+    return r.json()
+
+
+async def currently_playing(user_id: int) -> dict | None:
+    if "user-read-currently-playing" not in ((connection(user_id) or {}).get("scopes") or ""):
+        return None
+    data = await api_get("/me/player/currently-playing", {"additional_types": "track"}, user_id=user_id)
+    item = (data or {}).get("item") or {}
+    if not item.get("name"):
+        return None
+    album = item.get("album") or {}
+    images = album.get("images") or []
+    return {
+        "track": item["name"], "artist": ((item.get("artists") or [{}])[0] or {}).get("name"),
+        "album": album.get("name"), "image": images[0]["url"] if images else None,
+        "is_playing": bool(data.get("is_playing")), "progress_ms": data.get("progress_ms"),
+        "duration_ms": item.get("duration_ms"), "url": (item.get("external_urls") or {}).get("spotify"),
+    }
+
+
+async def create_playlist(user_id: int, name: str, description: str, track_ids: list[str]) -> str:
+    """Make a private playlist in this person's Spotify account and return its link."""
+    if "playlist-modify-private" not in ((connection(user_id) or {}).get("scopes") or ""):
+        raise SpotifyError("Reconnect Spotify from your account page to let Liner Notes make playlists.")
+    token = await _access_token(user_id)
+    headers = {"Authorization": f"Bearer {token}"}
+    async with make_client(30) as client:
+        r = await client.post(API + "/me/playlists", headers=headers,
+                              json={"name": name[:100], "description": description[:300], "public": False})
+        if r.status_code not in (200, 201):
+            raise SpotifyError(f"Spotify wouldn't create the playlist (status {r.status_code}).")
+        pl = r.json()
+        uris = [f"spotify:track:{t}" for t in track_ids]
+        for i in range(0, len(uris), 100):
+            r = await client.post(f"{API}/playlists/{pl['id']}/items", headers=headers, json={"uris": uris[i:i + 100]})
+            if r.status_code not in (200, 201):
+                raise SpotifyError(f"The playlist was made, but Spotify wouldn't add songs to it (status {r.status_code}).")
+    return (pl.get("external_urls") or {}).get("spotify") or f"https://open.spotify.com/playlist/{pl['id']}"
+
+
 def status(user_id: int) -> dict:
     conn = connection(user_id) or {}
     first = db.q1("SELECT MIN(t) t, COUNT(*) n FROM plays WHERE user_id=? AND x=2", (user_id,))
@@ -208,4 +306,5 @@ def status(user_id: int) -> dict:
         "poll_minutes": config.get("poll_minutes"),
         "synced": first["n"],
         "first_synced_play": first["t"],
+        "missing": missing_scopes(user_id),
     }

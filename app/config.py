@@ -29,13 +29,15 @@ FIELDS = {
     "smtp_from": ("SMTP_FROM", "", str),
     "newsletter_weekday": ("NEWSLETTER_WEEKDAY", 0, int),
     "newsletter_hour": ("NEWSLETTER_HOUR", 8, int),
+    "artwork": ("ARTWORK", True, bool),
+    "lastfm_api_key": ("LASTFM_API_KEY", "", str),
 }
-SECRETS = {"spotify_client_secret", "oidc_client_secret", "smtp_password"}
+SECRETS = {"spotify_client_secret", "oidc_client_secret", "smtp_password", "lastfm_api_key"}
 LABELS = {
     "public_url": "Public address", "timezone": "Time zone", "signup_mode": "Who can sign up",
     "poll_minutes": "Check Spotify every", "oidc_issuer": "Issuer URL", "smtp_port": "Port",
     "smtp_security": "Security", "smtp_from": "From address", "newsletter_weekday": "Weekly send day",
-    "newsletter_hour": "Send hour",
+    "newsletter_hour": "Send hour", "lastfm_api_key": "Last.fm API key",
 }
 
 _cache = None

@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>New releases</title></head>
+<body style="margin:0;padding:0;background:#EDEFF5;color:#1B1E30;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#EDEFF5;">
+<tr><td align="center" style="padding:28px 12px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#FFFFFF;border-radius:14px;">
+  <tr><td style="padding:28px 28px 0;font-size:14px;font-weight:700;color:#565B74;">Liner Notes</td></tr>
+  <tr><td style="padding:10px 28px 8px;font-size:26px;line-height:1.15;font-weight:800;">New from artists you play</td></tr>
+  {% for r in releases %}
+  <tr><td style="padding:12px 28px;border-top:1px solid #E0E3ED;">
+    <table role="presentation" cellpadding="0" cellspacing="0"><tr>
+      {% if r.image %}<td valign="top" style="padding-right:14px;"><img src="{{ r.image }}" width="72" height="72" alt="" style="display:block;border-radius:6px;"></td>{% endif %}
+      <td valign="top" style="font-size:15px;line-height:1.4;">
+        <strong>{{ r.name }}</strong><br>
+        <span style="color:#565B74;">{{ r.artist }} · {{ "Single" if r.kind == "single" else "Album" }} · out {{ r.date }}</span><br>
+        {% if r.url %}<a href="{{ r.url }}" style="color:#B4640A;font-weight:700;text-decoration:none;">Listen on Spotify</a>{% endif %}
+      </td>
+    </tr></table>
+  </td></tr>
+  {% endfor %}
+  <tr><td style="padding:20px 28px 28px;font-size:13px;color:#565B74;">Based on the artists you've played most in the past year.</td></tr>
+</table>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;">
+  <tr><td style="padding:16px 8px;font-size:12px;line-height:1.5;color:#565B74;">
+    You're getting this because new-release alerts are on for {{ user.email }}.
+    <a href="{{ account }}" style="color:#565B74;">Change email settings</a> or <a href="{{ unsubscribe }}" style="color:#565B74;">unsubscribe from all Liner Notes emails</a>.
+  </td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>

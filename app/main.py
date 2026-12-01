@@ -1,17 +1,24 @@
 """Liner Notes server: accounts, the dashboard, Spotify sync, admin settings, and recap emails."""
 import asyncio
+import csv
+import io
 import json
 import logging
+import os
+import sqlite3
+import tempfile
 import time
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, closing
+from datetime import datetime, timezone
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.gzip import GZipMiddleware
-from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.background import BackgroundTask
 
-from . import auth, config, db, mailer, newsletter, oidc, spotify
+from . import auth, config, db, imports, mailer, metadata, newsletter, oidc, spotify, stats
 from .views import env
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
@@ -45,7 +52,8 @@ async def lifespan(_app: FastAPI):
     db.init()
     if auth.user_count() == 0:
         log.info("No accounts yet. Open %s/setup to create the admin account.", config.get("public_url"))
-    tasks = [asyncio.create_task(poll_forever()), asyncio.create_task(newsletter.loop())]
+    tasks = [asyncio.create_task(poll_forever()), asyncio.create_task(newsletter.loop()),
+             asyncio.create_task(metadata.loop())]
     yield
     for task in tasks:
         task.cancel()
@@ -425,10 +433,16 @@ def account_page(request: Request):
     user = auth.current_user(request)
     if not user:
         return RedirectResponse("/login", status_code=303)
+    tokens = [dict(r) for r in db.q("SELECT token_hash, name, created_at, last_used FROM api_tokens WHERE user_id=? "
+                                    "ORDER BY created_at", (user["id"],))]
+    counts = db.q1("SELECT COUNT(*) n, SUM(x=3) scrobbles, MIN(CASE WHEN x<>3 THEN t END) first_spotify FROM plays "
+                   "WHERE user_id=?", (user["id"],))
     return page("account.html", request, user=user, title="Account", layout="page", active="account",
                 sp=spotify.status(user["id"]), mail_ready=mailer.configured(), min_password=auth.MIN_PASSWORD,
                 weekday=newsletter.WEEKDAYS[config.get("newsletter_weekday")],
-                send_hour=hour_label(config.get("newsletter_hour")), **oidc_ctx())
+                send_hour=hour_label(config.get("newsletter_hour")), tokens=tokens, imp=imports.status(user["id"]),
+                lastfm_ready=bool(config.get("lastfm_api_key")), counts=dict(counts), public_url=config.get("public_url"),
+                artwork=config.get("artwork") and spotify.configured(), **oidc_ctx())
 
 
 @app.post("/api/account/profile")
@@ -460,9 +474,10 @@ async def change_password(request: Request):
 async def newsletter_prefs(request: Request):
     user = auth.require_user(request)
     data = await body(request)
-    db.run("UPDATE users SET news_weekly=?, news_monthly=? WHERE id=?",
-           (int(bool(data.get("weekly"))), int(bool(data.get("monthly"))), user["id"]))
-    return {"message": "Recap settings saved."}
+    db.run("UPDATE users SET news_weekly=?, news_monthly=?, news_wrapped=?, news_releases=? WHERE id=?",
+           (int(bool(data.get("weekly"))), int(bool(data.get("monthly"))), int(bool(data.get("wrapped"))),
+            int(bool(data.get("releases"))), user["id"]))
+    return {"message": "Email settings saved."}
 
 
 @app.get("/newsletter/preview", response_class=HTMLResponse)
@@ -470,6 +485,8 @@ def newsletter_preview(request: Request, kind: str = "month"):
     user = auth.current_user(request)
     if not user:
         return RedirectResponse("/login", status_code=303)
+    if kind == "wrapped":
+        return HTMLResponse(newsletter.render_wrapped(user)["html"], headers=PAGE_HEADERS)
     recap = newsletter.render(user, "week" if kind == "week" else "month")
     return HTMLResponse(recap["html"], headers=PAGE_HEADERS)
 
@@ -480,18 +497,19 @@ def unsubscribe_page(request: Request, token: str):
     if not row:
         return message(request, "This link doesn't work", "It may be from an account that no longer exists.",
                        status_code=404)
-    return message(request, "Stop recap emails?", f"{row['email']} won't get weekly or monthly recaps anymore. "
-                   "You can turn them back on from your account page.",
+    return message(request, "Stop Liner Notes emails?", f"{row['email']} won't get recaps, the yearly Wrapped email, "
+                   "or new-release alerts anymore. You can turn them back on from your account page.",
                    action_url=f"/unsubscribe/{token}", action_label="Unsubscribe", action_post=True)
 
 
 @app.post("/unsubscribe/{token}")
 def unsubscribe(token: str):
     # Also the target of one-click unsubscribe (RFC 8058) from mail apps, so no header or session needed.
-    _, count = db.run("UPDATE users SET news_weekly=0, news_monthly=0 WHERE unsub_token=?", (token,))
+    _, count = db.run("UPDATE users SET news_weekly=0, news_monthly=0, news_wrapped=0, news_releases=0 "
+                      "WHERE unsub_token=?", (token,))
     if not count:
         raise HTTPException(404, "Unknown unsubscribe link.")
-    return {"message": "You're unsubscribed from recap emails."}
+    return {"message": "You're unsubscribed from all Liner Notes emails."}
 
 
 # ---------------------------------------------------------------- admin
@@ -518,7 +536,7 @@ def admin_page(request: Request):
         s={k: config.get(k) for k in config.FIELDS if k not in config.SECRETS},
         secrets={k: bool(config.get(k)) for k in config.SECRETS},
         spotify_redirect=config.spotify_redirect(), oidc_redirect=config.oidc_redirect(),
-        mail_ready=mailer.configured(), newsletter_error=db.kv_get("newsletter_error"),
+        mail_ready=mailer.configured(), newsletter_error=db.kv_get("newsletter_error"), meta=metadata.progress(), now=time.time(),
         weekdays=newsletter.WEEKDAYS, hour_labels=[hour_label(h) for h in range(24)],
     )
 
@@ -627,3 +645,241 @@ async def admin_sync_all(request: Request):
         raise HTTPException(400, "Add the Spotify client ID and secret first.")
     await spotify.sync_all()
     return {"message": "Checked Spotify for everyone who's connected."}
+
+
+# ---------------------------------------------------------------- artwork, genres, playlists
+
+@app.post("/api/meta")
+async def meta_lookup(request: Request):
+    """Artwork and genres for the artists, songs, and albums the dashboard is showing."""
+    user = auth.require_user(request)
+    data = await body(request)
+    out = metadata.lookup(data.get("artists"), data.get("tracks"))
+    out["albums"] = metadata.album_art(user["id"], data.get("albums"))
+    return out
+
+
+@app.get("/api/genres")
+def genres(request: Request):
+    user = auth.require_user(request)
+    return {"artists": metadata.genres_for(user["id"])}
+
+
+@app.get("/api/forgotten")
+def forgotten(request: Request):
+    user = auth.require_user(request)
+    data = stats.forgotten(user["id"])
+    art = metadata.lookup([a["ar"] for a in data["artists"]], [[s["ar"], s["tr"]] for s in data["songs"]])
+    for song in data["songs"]:
+        song["image"] = (art["tracks"].get(song["ar"] + "\u0001" + song["tr"]) or {}).get("image")
+    for a in data["artists"]:
+        a["image"] = (art["artists"].get(a["ar"]) or {}).get("image")
+    data["can_playlist"] = spotify.configured() and spotify.connection(user["id"]) is not None
+    data["missing"] = spotify.missing_scopes(user["id"])
+    return data
+
+
+@app.post("/api/playlist")
+async def make_playlist(request: Request):
+    user = auth.require_user(request)
+    data = await body(request)
+    kind = data.get("kind")
+    if not spotify.connection(user["id"]):
+        raise HTTPException(400, "Connect Spotify from your account page first.")
+    if kind == "forgotten":
+        pairs = [(s["ar"], s["tr"]) for s in stats.forgotten(user["id"])["songs"]]
+        name, desc = (f"Forgotten favorites ({datetime.now(config.tz()):%b %Y})",
+                      "Songs you played a lot but not in the past year. Made by Liner Notes.")
+    elif kind == "year":
+        try:
+            year = int(data.get("year"))
+        except (TypeError, ValueError):
+            raise HTTPException(400, "Choose a year.")
+        pairs = stats.year_top_songs(user["id"], year)
+        name, desc = f"My top songs of {year}", f"Your 50 most played songs of {year}. Made by Liner Notes."
+    else:
+        raise HTTPException(400, "Unknown playlist.")
+    if not pairs:
+        raise HTTPException(400, "There aren't any songs for that playlist yet.")
+    try:
+        ids = await metadata.resolve_ids(user["id"], pairs)
+        if not ids:
+            raise spotify.SpotifyError("Couldn't match these songs on Spotify yet. Try again after artwork lookups have run.")
+        url = await spotify.create_playlist(user["id"], name, desc, ids)
+    except spotify.SpotifyError as e:
+        raise HTTPException(502, str(e))
+    missing = len(pairs) - len(ids)
+    return {"url": url, "count": len(ids),
+            "message": f"Made “{name}” with {len(ids)} songs" + (f" ({missing} couldn't be matched on Spotify)." if missing else ".")}
+
+
+# ---------------------------------------------------------------- comparing with other people
+
+@app.post("/api/account/sharing")
+async def sharing(request: Request):
+    user = auth.require_user(request)
+    on = bool((await body(request)).get("share"))
+    db.run("UPDATE users SET share_stats=? WHERE id=?", (int(on), user["id"]))
+    return {"message": "You're sharing your stats with other people here." if on else "Your stats are private."}
+
+
+@app.get("/compare", response_class=HTMLResponse)
+def compare_page(request: Request, person: int | None = None, range: str = "12m"):
+    user = auth.current_user(request)
+    if not user:
+        return RedirectResponse("/login", status_code=303)
+    key = range if range in ("month", "year", "12m", "all") else "12m"
+    people = stats.sharing_people(exclude=user["id"])
+    other = next((p for p in people if p["id"] == person), people[0] if people else None)
+    result = stats.compare(user["id"], other["id"], key) if user["share_stats"] and other else None
+    board = stats.leaderboard("month") if user["share_stats"] else None
+    return page("compare.html", request, user=user, title="Compare", layout="page", active="compare",
+                people=people, other=other, result=result, board=board, range_key=key,
+                ranges=[("month", "This month"), ("year", "This year"), ("12m", "Last 12 months"), ("all", "All time")])
+
+
+# ---------------------------------------------------------------- your data out and in
+
+EXPORT_COLS = ["time_utc", "ms_played", "kind", "track", "artist", "album", "platform", "country",
+               "skipped", "shuffle", "offline", "source", "spotify_track_uri"]
+SOURCE_NAMES = {0: "spotify_account_export", 1: "spotify_extended_export", 2: "spotify_sync", 3: "scrobble"}
+
+
+def _export_rows(user_id: int):
+    last = -1
+    while True:
+        rows = db.q(f"SELECT rowid, {','.join(db.COLS)}, u FROM plays WHERE user_id=? AND rowid>? ORDER BY rowid LIMIT 5000",
+                    (user_id, last))
+        if not rows:
+            return
+        for r in rows:
+            yield [datetime.fromtimestamp(r["t"] / 1000, timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z"),
+                   r["ms"], "podcast" if r["k"] == "p" else "music", r["tr"], r["ar"], r["al"], r["pf"], r["cc"],
+                   bool(r["sk"]), bool(r["sh"]), bool(r["off"]), SOURCE_NAMES.get(r["x"], r["x"]),
+                   f"spotify:track:{r['u']}" if r["u"] else ""]
+        last = rows[-1]["rowid"]
+
+
+@app.get("/api/export")
+def export(request: Request, format: str = "csv"):
+    user = auth.require_user(request)
+    stamp = datetime.now(config.tz()).strftime("%Y-%m-%d")
+    if format == "json":
+        def gen():
+            yield "["
+            first = True
+            for row in _export_rows(user["id"]):
+                yield ("" if first else ",\n") + json.dumps(dict(zip(EXPORT_COLS, row)), ensure_ascii=False)
+                first = False
+            yield "]\n"
+        media, ext = "application/json", "json"
+    else:
+        def gen():
+            buf = io.StringIO()
+            w = csv.writer(buf)
+            w.writerow(EXPORT_COLS)
+            for i, row in enumerate(_export_rows(user["id"])):
+                w.writerow(row)
+                if i % 2000 == 0:
+                    yield buf.getvalue(); buf.seek(0); buf.truncate()
+            yield buf.getvalue()
+        media, ext = "text/csv; charset=utf-8", "csv"
+    return StreamingResponse(gen(), media_type=media, headers={
+        "Content-Disposition": f'attachment; filename="liner-notes-history-{stamp}.{ext}"', "Cache-Control": "no-store"})
+
+
+@app.get("/admin/backup")
+def backup(request: Request):
+    auth.require_admin(request)
+    fd, path = tempfile.mkstemp(suffix=".db", dir=db.DATA_DIR)
+    os.close(fd)
+    with closing(db.connect()) as src, closing(sqlite3.connect(path)) as dst:
+        src.backup(dst)  # a consistent copy even while syncs are writing
+    stamp = datetime.now(config.tz()).strftime("%Y-%m-%d")
+    return FileResponse(path, media_type="application/octet-stream", filename=f"liner-notes-backup-{stamp}.db",
+                        background=BackgroundTask(os.remove, path), headers={"Cache-Control": "no-store"})
+
+
+@app.get("/api/import")
+def import_status(request: Request):
+    user = auth.require_user(request)
+    return imports.status(user["id"]) or {}
+
+
+@app.post("/api/import")
+async def import_start(request: Request):
+    user = auth.require_user(request)
+    data = await body(request)
+    try:
+        imports.start(user["id"], data.get("source"), data.get("username"))
+    except imports.ImportError_ as e:
+        raise HTTPException(400, str(e))
+    return {"message": "Import started. It keeps going if you leave this page."}
+
+
+@app.post("/api/import/stop")
+def import_stop(request: Request):
+    user = auth.require_user(request)
+    imports.stop(user["id"])
+    return {"message": "Stopping the import."}
+
+
+# ---------------------------------------------------------------- Home Assistant and other tools
+
+@app.post("/api/account/tokens")
+async def create_api_token(request: Request):
+    user = auth.require_user(request)
+    name = str((await body(request)).get("name") or "").strip()
+    if not name:
+        raise HTTPException(400, "Give the token a name, like Home Assistant.")
+    raw = auth.create_api_token(user["id"], name)
+    return {"message": f"Here's the token for {name}. Copy it now: it won't be shown again.", "link": raw}
+
+
+@app.delete("/api/account/tokens/{token_hash}")
+def delete_api_token(request: Request, token_hash: str):
+    user = auth.require_user(request)
+    db.run("DELETE FROM api_tokens WHERE token_hash=? AND user_id=?", (token_hash, user["id"]))
+    return {"message": "Token deleted. Anything using it stops working."}
+
+
+_now_playing: dict[int, tuple[float, dict | None]] = {}
+
+
+@app.get("/api/v1/stats")
+async def api_stats(request: Request):
+    """Listening stats for Home Assistant, MagicMirror, or scripts. Sign in with a personal token:
+    `Authorization: Bearer ln_…`."""
+    user = auth.user_from_token(request) or auth.current_user(request)
+    if not user:
+        return JSONResponse({"detail": "Send a personal token from your account page as 'Authorization: Bearer <token>'."},
+                            status_code=401, headers={"WWW-Authenticate": "Bearer"})
+    out = stats.summary(user["id"])
+    cached = _now_playing.get(user["id"])
+    if cached and time.time() - cached[0] < 15:
+        out["now_playing"] = cached[1]
+    else:
+        try:
+            out["now_playing"] = await spotify.currently_playing(user["id"]) if spotify.configured() else None
+        except spotify.SpotifyError:
+            out["now_playing"] = None
+        _now_playing[user["id"]] = (time.time(), out["now_playing"])
+    out["now_playing_available"] = "now playing" not in spotify.missing_scopes(user["id"]) and bool(spotify.connection(user["id"]))
+    out["generated_at"] = datetime.now(config.tz()).isoformat(timespec="seconds")
+    return JSONResponse(out, headers={"Cache-Control": "no-store"})
+
+
+# ---------------------------------------------------------------- admin: artwork
+
+@app.post("/api/admin/artwork-now")
+async def artwork_now(request: Request):
+    auth.require_admin(request)
+    if not spotify.configured():
+        raise HTTPException(400, "Add the Spotify client ID and secret first.")
+    try:
+        done = await metadata.enrich_once(budget=30, spacing=0.3)
+    except spotify.RateLimited as e:
+        raise HTTPException(429, f"Spotify asked to slow down. Lookups continue on their own in about {int(e.retry_after)} seconds.")
+    except spotify.SpotifyError as e:
+        raise HTTPException(502, str(e))
+    return {"message": f"Looked up {done['artists']} artists and {done['tracks']} songs. The rest continue in the background."}

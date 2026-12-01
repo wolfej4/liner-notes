@@ -11,6 +11,7 @@
   <p class="status-line"><i class="dot {{ 'bad' if sp.last_error else 'ok' }}"></i>
     Connected{% if sp.name %} as {{ sp.name }}{% endif %}. {% if sp.last_sync %}Last checked {{ sp.last_sync|when }}.{% endif %}</p>
   {% if sp.last_error %}<p class="notice bad">{{ sp.last_error }}</p>{% endif %}
+  {% if sp.missing %}<p class="notice">Reconnect Spotify to turn on {{ " and ".join(sp.missing) }}. Your connection was made before Liner Notes could do {{ "these" if sp.missing|length > 1 else "this" }}.</p>{% endif %}
   <p class="hint">New plays are recorded every {{ sp.poll_minutes }} minutes. Spotify requires signing in again by {{ sp.reconnect_by|day }}.</p>
   <div class="actions" style="margin-top:14px">
     <a class="btn" href="/spotify/connect">Reconnect</a>
@@ -25,16 +26,109 @@
 </section>
 
 <section class="block" aria-labelledby="recapH">
-  <h2 id="recapH">Email recaps</h2>
-  <p class="hint">A short summary of what you listened to: hours, top artists and songs, and new finds.{% if not mail_ready %} Email isn't set up on this server yet, so nothing will send until {{ "you add SMTP settings on the admin page" if user.is_admin else "the admin sets it up" }}.{% endif %}</p>
+  <h2 id="recapH">Emails</h2>
+  <p class="hint">{% if not mail_ready %}Email isn't set up on this server yet, so nothing will send until {{ "you add SMTP settings on the admin page" if user.is_admin else "the admin sets it up" }}.{% else %}Every email has a one-click unsubscribe link.{% endif %}</p>
   <form data-api="/api/account/newsletter">
     <label class="check"><input type="checkbox" name="weekly" {% if user.news_weekly %}checked{% endif %}>
-      <span>Weekly recap<small>{{ weekday }}s around {{ send_hour }}, covering Monday through Sunday. <a href="/newsletter/preview?kind=week" target="_blank" rel="noopener">Preview last week's</a></small></span></label>
+      <span>Weekly recap<small>{{ weekday }}s around {{ send_hour }}, covering Monday through Sunday, with the same week in past years. <a href="/newsletter/preview?kind=week" target="_blank" rel="noopener">Preview last week's</a></small></span></label>
     <label class="check"><input type="checkbox" name="monthly" {% if user.news_monthly %}checked{% endif %}>
       <span>Monthly recap<small>On the 1st around {{ send_hour }}. <a href="/newsletter/preview?kind=month" target="_blank" rel="noopener">Preview last month's</a></small></span></label>
-    <button class="btn" type="submit">Save recap settings</button>
+    <label class="check"><input type="checkbox" name="wrapped" {% if user.news_wrapped %}checked{% endif %}>
+      <span>Wrapped is ready<small>Once a year, on December 1, with your year so far and a link to your Wrapped. <a href="/newsletter/preview?kind=wrapped" target="_blank" rel="noopener">Preview</a></small></span></label>
+    <label class="check"><input type="checkbox" name="releases" {% if user.news_releases %}checked{% endif %}>
+      <span>New releases<small>When one of your 15 most-played artists of the past year puts out an album or single. At most one email a day, around {{ send_hour }}.{% if not artwork %} Needs Spotify artwork lookups, which are off on this server.{% endif %}</small></span></label>
+    <button class="btn" type="submit">Save email settings</button>
     <div class="form-msg" role="status"></div>
   </form>
+</section>
+
+<section class="block" aria-labelledby="shareH">
+  <h2 id="shareH">Compare with others</h2>
+  <p class="hint">Share your stats with the other people on this Liner Notes to see how your taste lines up, who found an artist first, and who listened most this month. Only people who also share can see you, and they see totals and artists, never your play-by-play history. <a href="/compare">Open Compare</a></p>
+  <form data-api="/api/account/sharing">
+    <label class="check"><input type="checkbox" name="share" {% if user.share_stats %}checked{% endif %}>
+      <span>Share my stats with other people here</span></label>
+    <button class="btn" type="submit">Save</button>
+    <div class="form-msg" role="status"></div>
+  </form>
+</section>
+
+<section class="block" aria-labelledby="dataH">
+  <h2 id="dataH">Your data</h2>
+  <p class="hint">Liner Notes has {{ counts.n|num }} plays for you{% if counts.scrobbles %}, including {{ counts.scrobbles|num }} imported scrobbles{% endif %}.</p>
+  <h3>Download your history</h3>
+  <div class="actions">
+    <a class="btn" href="/api/export?format=csv" download>Download as CSV</a>
+    <a class="btn" href="/api/export?format=json" download>Download as JSON</a>
+  </div>
+  <p class="hint">Every play with its time (in UTC), how long it played, the song, artist, album, and where it came from.</p>
+
+  <h3>Import from Last.fm or ListenBrainz</h3>
+  <p class="hint">Brings in scrobbles from before your Spotify history starts{% if counts.first_spotify %} ({{ (counts.first_spotify / 1000)|day }}){% endif %}. Later scrobbles are skipped, so nothing counts twice. Scrobbles don't record how long a song played, so each counts as the song's length when known, or 3.5 minutes.</p>
+  <div id="importBox" data-running="{{ 1 if imp and imp.running else 0 }}">
+    <p class="status-line" id="importStatus" {% if not imp %}hidden{% endif %}>
+      {% if imp %}<i class="dot {{ 'bad' if imp.error else 'ok' }}"></i><span id="importText">
+      {% if imp.running %}Importing from {{ imp.label }} ({{ imp.username }}): {{ imp.added|num }} plays added so far{% if imp.total %}, {{ (100 * imp.done / imp.total)|round|int }}% done{% endif %}.
+      {% elif imp.error %}{{ imp.label }} import: {{ imp.error }} {{ imp.added|num }} plays were added.
+      {% else %}Imported {{ imp.added|num }} plays from {{ imp.label }} ({{ imp.username }}).{% endif %}</span>{% endif %}
+    </p>
+    {% if imp and imp.running %}
+    <div class="actions"><button class="btn" type="button" data-post="/api/import/stop" data-reload>Stop import</button></div>
+    {% else %}
+    <form data-api="/api/import" data-reload class="grid">
+      <div class="field"><label for="impSrc">From</label>
+        <select id="impSrc" name="source">
+          <option value="lastfm" {% if not lastfm_ready %}disabled{% endif %}>Last.fm{% if not lastfm_ready %} (needs an API key on the admin page){% endif %}</option>
+          <option value="listenbrainz" {% if not lastfm_ready %}selected{% endif %}>ListenBrainz</option>
+        </select></div>
+      <div class="field"><label for="impUser">Your username there</label><input id="impUser" name="username" type="text" autocomplete="off" required></div>
+      <div><button class="btn" type="submit">Start import</button><div class="form-msg" role="status"></div></div>
+    </form>
+    {% endif %}
+  </div>
+</section>
+
+<section class="block" aria-labelledby="tokH">
+  <h2 id="tokH">Home Assistant and other tools</h2>
+  <p class="hint">A personal token lets Home Assistant, MagicMirror, or a script read your stats: what's playing now, today's and this month's listening, your top artist, and the last song played. Tokens can only read; they can't change anything.</p>
+  {% if tokens %}
+  <div class="table-scroll" style="margin-top:14px">
+  <table class="users" style="min-width:520px">
+    <thead><tr><th scope="col">Name</th><th scope="col">Created</th><th scope="col">Last used</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+    <tbody>
+    {% for t in tokens %}
+    <tr><td>{{ t.name }}</td><td>{{ t.created_at|day }}</td><td>{{ t.last_used|when }}</td>
+      <td><div class="row-actions"><button class="btn small danger" type="button" data-post="/api/account/tokens/{{ t.token_hash }}" data-method="DELETE" data-reload data-confirm="Delete the {{ t.name }} token? Anything using it stops working.">Delete</button></div></td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% endif %}
+  <form data-api="/api/account/tokens" class="grid" style="margin-top:14px">
+    <div class="field"><label for="tokName">New token for</label><input id="tokName" name="name" type="text" placeholder="Home Assistant" required></div>
+    <div><button class="btn" type="submit">Create token</button><div class="form-msg" role="status"></div></div>
+  </form>
+  {% if sp.missing and "now playing" in sp.missing %}<p class="hint">Reconnect Spotify (above) so tools can see what's playing right now.</p>{% endif %}
+  <details class="example">
+    <summary>Home Assistant example</summary>
+    <p class="hint">Add this to <code>configuration.yaml</code> and put the token in <code>secrets.yaml</code> as <code>liner_notes_token: "Bearer ln_…"</code>.</p>
+<pre><code>rest:
+  - resource: {{ public_url }}/api/v1/stats
+    headers:
+      Authorization: !secret liner_notes_token
+    scan_interval: 60
+    sensor:
+      - name: "Liner Notes now playing"
+        value_template: "{% raw %}{{ value_json.now_playing.track if value_json.now_playing else 'Nothing' }}{% endraw %}"
+        json_attributes_path: "$.now_playing"
+        json_attributes: [artist, album, image, is_playing]
+      - name: "Liner Notes hours today"
+        value_template: "{% raw %}{{ value_json.today.hours }}{% endraw %}"
+        unit_of_measurement: "h"
+      - name: "Liner Notes top artist this month"
+        value_template: "{% raw %}{{ value_json.this_month.top_artist }}{% endraw %}"</code></pre>
+    <p class="hint">The endpoint is <code>{{ public_url }}/api/v1/stats</code>. Tools that can't send headers can add <code>?token=…</code> to the address instead, but a header keeps the token out of logs.</p>
+  </details>
 </section>
 
 <section class="block" aria-labelledby="profileH">
@@ -58,4 +152,23 @@
   </form>
   {% if oidc %}<p class="hint">{% if user.oidc_sub %}Your account is linked to {{ oidc_label }}.{% else %}You can also sign in with {{ oidc_label }} if it uses {{ user.email }}.{% endif %}</p>{% endif %}
 </section>
+<script>
+// Keep the import status fresh while one is running.
+(() => {
+  const box = document.getElementById('importBox');
+  if (!box || box.dataset.running !== '1') return;
+  const tick = async () => {
+    try {
+      const r = await fetch('/api/import', { credentials: 'same-origin' });
+      const st = await r.json();
+      if (!st.running) { location.reload(); return; }
+      const pctDone = st.total ? `, ${Math.round(100 * st.done / st.total)}% done` : '';
+      document.getElementById('importText').textContent =
+        `Importing from ${st.label} (${st.username}): ${Number(st.added).toLocaleString()} plays added so far${pctDone}.`;
+    } catch (e) {}
+    setTimeout(tick, 3000);
+  };
+  setTimeout(tick, 3000);
+})();
+</script>
 {% endblock %}

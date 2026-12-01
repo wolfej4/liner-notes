@@ -1,0 +1,12 @@
+New from artists you play
+
+{% for r in releases %}
+{{ r.name }} by {{ r.artist }} ({{ "single" if r.kind == "single" else "album" }}, out {{ r.date }})
+{% if r.url %}{{ r.url }}
+{% endif %}
+
+{% endfor %}
+Based on the artists you've played most in the past year.
+
+Change email settings: {{ account }}
+Unsubscribe from all Liner Notes emails: {{ unsubscribe }}

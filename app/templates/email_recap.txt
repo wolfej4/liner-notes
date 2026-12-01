@@ -22,7 +22,13 @@ You found {{ data.new_count|num }} new artist{{ "s" if data.new_count != 1 }}. T
 {% if busiest_label %}
 Your biggest day was {{ busiest_label }}, with {{ data.busiest.ms|hours }}.
 {% endif %}
+{% if throwbacks %}
+This week in past years
+{% for b in throwbacks %}
+{{ b.year }}: {{ b.ms|hours }}{% if b.track %}, mostly "{{ b.track }}" by {{ b.artist }}{% endif %}.
+{% endfor %}
 
+{% endif %}
 Open Liner Notes: {{ dashboard }}
 
 Change recap settings: {{ account }}

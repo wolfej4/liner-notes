@@ -294,6 +294,59 @@ dialog.wrapped{width:100vw;height:100%;max-width:none;max-height:none;margin:0;b
 .wr-actions button.solid{background:var(--wr-ink);color:var(--wr-bg)}
 .wr-hint{font-size:.85rem;opacity:.75;margin-top:22px}
 
+/* artwork */
+.art{flex:none;display:inline-block;width:40px;height:40px;border-radius:6px;background:var(--surface-2) center/cover no-repeat}
+.art.round{border-radius:50%}
+.art.sm{width:34px;height:34px;border-radius:5px}
+.art.big{width:112px;height:112px;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.18)}
+.art.big.round{border-radius:50%}
+.row.a{grid-template-columns:2.4em 40px minmax(0,1fr) auto}
+.play.a{grid-template-columns:5.5em 34px minmax(0,1.3fr) minmax(0,1fr) 8.5em}
+@media (max-width:640px){.play.a{grid-template-columns:4.6em 34px minmax(0,1fr) auto}}
+.wr-art{width:150px;height:150px;margin:0 0 20px;box-shadow:0 14px 36px rgba(0,0,0,.3)}
+
+/* search */
+.search{position:relative;flex:0 1 280px;min-width:150px}
+.count-after{display:inline-flex;align-items:center;gap:8px;color:var(--muted);font-size:.9rem}
+.count-after select{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:6px 10px;color:var(--ink)}
+.search input{width:100%;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:7px 14px 7px 34px;color:var(--ink);
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%23888' stroke-width='2'%3E%3Ccircle cx='7' cy='7' r='5'/%3E%3Cpath d='m11 11 4 4'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:12px center}
+.q-results{position:absolute;left:0;right:0;top:calc(100% + 6px);min-width:300px;max-height:min(70vh,560px);overflow-y:auto;background:var(--bg);
+  border:1px solid var(--line);border-radius:12px;box-shadow:0 20px 50px rgba(0,0,0,.25);padding:6px;z-index:20}
+.q-results h3{font-family:var(--body);font-size:.78rem;font-weight:700;color:var(--muted);margin:8px 8px 2px;text-transform:uppercase;letter-spacing:.04em}
+.q-item{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:none;border:0;border-radius:8px;padding:6px 8px;cursor:pointer;color:var(--ink)}
+.q-item:hover,.q-item:focus-visible{background:var(--surface)}
+.q-item .who{min-width:0;flex:1}
+.q-empty{color:var(--muted);padding:10px}
+@media (max-width:720px){.search{order:5;flex-basis:100%;max-width:none}}
+
+/* detail panel */
+.dlg-head{display:flex;gap:18px;align-items:center;min-width:0}
+.dlg-sub{margin:6px 0 0;color:var(--muted)}
+.linkish{background:none;border:0;padding:0;color:var(--accent);cursor:pointer;font:inherit;text-decoration:underline;text-underline-offset:3px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0;padding:0;list-style:none}
+.chips li{font-size:.8rem;border:1px solid var(--line);border-radius:999px;padding:1px 9px;color:var(--muted)}
+.dlg-nav{display:flex;gap:8px;align-items:center}
+ol.rank .row button,ol.rank button.row{color:inherit}
+ol.days{list-style:none;margin:0;padding:0}
+ol.days li{display:flex;justify-content:space-between;padding:8px 4px;border-bottom:1px solid var(--line)}
+ol.days li span:last-child{color:var(--muted)}
+@media (max-width:560px){.art.big{width:76px;height:76px}.dlg-head{gap:12px}}
+
+/* on this day */
+.otd{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px}
+.otd-card{background:var(--surface);border-radius:12px;padding:16px 18px}
+.otd-card h3{margin:0;font-size:1.5rem;font-weight:800}
+.otd-card p{margin:0 0 8px;color:var(--muted);font-size:.9rem}
+.otd-card button{display:flex;gap:10px;align-items:center;width:100%;text-align:left;background:none;border:0;padding:6px 0;cursor:pointer;color:var(--ink)}
+.otd-card button .who{min-width:0}
+
+/* forgotten favorites */
+.fav-msg{margin:0 0 14px}
+.drift{color:var(--muted);margin:18px 0 0;max-width:80ch}
+.drift button{background:none;border:0;padding:0;color:var(--ink);font:inherit;cursor:pointer;text-decoration:underline;text-decoration-color:var(--quiet);text-underline-offset:3px}
+
 @media (prefers-reduced-motion: reduce){*{transition:none !important;animation:none !important}}
 </style>
 </head>
@@ -302,14 +355,13 @@ dialog.wrapped{width:100vw;height:100%;max-width:none;max-height:none;margin:0;b
 <header class="bar">
   <div class="wrap">
     <div class="mark"><i aria-hidden="true"></i>Liner Notes</div>
+    <div class="search" id="searchBox" hidden>
+      <input type="search" id="q" placeholder="Search your music" aria-label="Search your listening history"
+        autocomplete="off" aria-controls="qResults" aria-expanded="false">
+      <div class="q-results" id="qResults" hidden></div>
+    </div>
     <div class="tools" id="tools" hidden>
-      <label for="minMs">Count a play after</label>
-      <select id="minMs">
-        <option value="0">any time</option>
-        <option value="10000">10 seconds</option>
-        <option value="30000">30 seconds</option>
-        <option value="60000">1 minute</option>
-      </select>
+
       <button class="btn" id="addBtn" type="button">Add files</button>
     </div>
     <div class="sync" id="sync" hidden></div>
@@ -370,6 +422,13 @@ dialog.wrapped{width:100vw;height:100%;max-width:none;max-height:none;margin:0;b
           <button class="btn" type="button" id="pApply">Show</button>
         </span>
         <span class="period-dates" id="periodDates"></span>
+        <span class="count-after"><label for="minMs">Count a play after</label>
+          <select id="minMs" title="Shorter plays still add to hours, but don't count as plays">
+            <option value="0">any time</option>
+            <option value="10000">10 seconds</option>
+            <option value="30000">30 seconds</option>
+            <option value="60000">1 minute</option>
+          </select></span>
         </div>
       </div>
       <div class="hero">
@@ -393,6 +452,12 @@ dialog.wrapped{width:100vw;height:100%;max-width:none;max-height:none;margin:0;b
         </div>
         <div id="recentList"></div>
         <button class="btn" type="button" id="recentMore" hidden>Show more</button>
+      </section>
+
+      <section class="block" id="otdBlock" aria-labelledby="otdH" hidden>
+        <h2 id="otdH">On this day</h2>
+        <p class="intro" id="otdIntro"></p>
+        <div class="otd" id="otd"></div>
       </section>
 
       <div class="split">
@@ -424,6 +489,7 @@ dialog.wrapped{width:100vw;height:100%;max-width:none;max-height:none;margin:0;b
           <section class="block" aria-labelledby="habitH">
             <h2 id="habitH">How you listen</h2>
             <dl class="habits" id="habits"></dl>
+            <div id="genres"></div>
             <p class="intro" id="habitsNote" hidden>Skips, shuffle, devices, and countries only appear in the extended history export.</p>
             <div id="platforms"></div>
             <div id="countries"></div>
@@ -431,6 +497,20 @@ dialog.wrapped{width:100vw;height:100%;max-width:none;max-height:none;margin:0;b
           </section>
         </div>
       </div>
+
+      <section class="block" id="forgotBlock" aria-labelledby="forgotH" hidden>
+        <div class="recent-head">
+          <div>
+            <h2 id="forgotH">Forgotten favorites</h2>
+            <p class="intro">Songs you played a lot, but not once in the past year.</p>
+          </div>
+          <button class="btn primary" type="button" id="forgotPlaylist">Make a Spotify playlist</button>
+        </div>
+        <p class="notice fav-msg" id="forgotMsg" role="status" hidden></p>
+        <ol class="rank" id="forgotList" style="max-height:none"></ol>
+        <button class="btn" type="button" id="forgotMore" hidden style="margin-top:12px">Show all</button>
+        <p class="drift" id="forgotArtists"></p>
+      </section>
 
       <section class="block" aria-labelledby="yearsH">
         <h2 id="yearsH">Year by year</h2>
@@ -459,16 +539,26 @@ dialog.wrapped{width:100vw;height:100%;max-width:none;max-height:none;margin:0;b
 <dialog id="dlg" aria-labelledby="dlgTitle">
   <div class="dlg">
     <header>
-      <div>
-        <h2 id="dlgTitle"></h2>
-        <p class="lede" id="dlgLede"></p>
+      <div class="dlg-head">
+        <span class="art big" id="dlgArt" aria-hidden="true" hidden></span>
+        <div style="min-width:0">
+          <h2 id="dlgTitle"></h2>
+          <p class="dlg-sub" id="dlgSub" hidden></p>
+          <ul class="chips" id="dlgChips" aria-label="Genres" hidden></ul>
+        </div>
       </div>
-      <button class="close" type="button" id="dlgClose">Close</button>
+      <div class="dlg-nav">
+        <button class="close" type="button" id="dlgBack" hidden>Back</button>
+        <button class="close" type="button" id="dlgClose">Close</button>
+      </div>
     </header>
+    <p class="lede" id="dlgLede"></p>
     <div class="chart"><canvas id="dlgChart" aria-label="Hours per month"></canvas></div>
     <p class="caption" id="dlgCaption"></p>
     <h3 id="dlgListH">Most played songs</h3>
     <ol class="rank" id="dlgList" style="max-height:none"></ol>
+    <h3 id="dlgList2H" hidden>Albums</h3>
+    <ol class="rank" id="dlgList2" style="max-height:none" hidden></ol>
   </div>
 </dialog>
 
@@ -523,7 +613,9 @@ const Core = (() => {
         const base = { t, ms, pf: platformName(r.platform), cc: r.conn_country || '',
           sk: r.skipped === true || r.reason_end === 'fwdbtn', sh: !!r.shuffle, off: !!r.offline, x: 1 };
         if (r.master_metadata_track_name) {
-          out.push(Object.assign(base, { k: 'm', tr: r.master_metadata_track_name,
+          // The Spotify ID goes to the server (for artwork and playlists); it isn't kept in the browser.
+          const uri = typeof r.spotify_track_uri === 'string' ? r.spotify_track_uri : '';
+          out.push(Object.assign(base, { k: 'm', u: uri.startsWith('spotify:track:') ? uri.slice(14) : '', tr: r.master_metadata_track_name,
             ar: r.master_metadata_album_artist_name || 'Unknown artist', al: r.master_metadata_album_album_name || '' }));
         } else if (r.episode_show_name || r.episode_name) {
           out.push(Object.assign(base, { k: 'p', tr: r.episode_name || '', ar: r.episode_show_name || 'Unknown show', al: '' }));
@@ -542,8 +634,9 @@ const Core = (() => {
     return out;
   }
 
-  // Combine old and new records. Sources: x=1 extended export, x=0 basic export, x=2 synced from the Spotify API.
-  // For any stretch of time the richest source wins: extended, then basic, then API sync.
+  // Combine old and new records. Sources: x=1 extended export, x=0 basic export, x=2 synced from the Spotify API,
+  // x=3 imported scrobbles. For any stretch of time the richest source wins: extended, then basic, then API sync.
+  // Scrobbles are only kept by the server for time before any Spotify data, so they always stay.
   function merge(a, b) {
     let all = a.concat(b);
     let extMax = -Infinity, basicMax = -Infinity;
@@ -551,7 +644,7 @@ const Core = (() => {
       if (r.x === 1 && r.t > extMax) extMax = r.t;
       if (r.x === 0 && r.t > basicMax) basicMax = r.t;
     }
-    if (extMax > -Infinity) all = all.filter(r => r.x === 1 || r.t > extMax + 60000);
+    if (extMax > -Infinity) all = all.filter(r => r.x === 1 || r.x === 3 || r.t > extMax + 60000);
     if (basicMax > -Infinity) all = all.filter(r => r.x !== 2 || r.t > basicMax + 60000);
     const seen = new Set(), out = [];
     for (const r of all) {
@@ -610,7 +703,8 @@ const Core = (() => {
       n, ms, plays, first, last, days: D.size, streak, streakEnd, busiest, heat,
       artistCount: A.size, trackCount: T.size,
       topArtists: [...A.values()], topTracks: [...T.values()], topAlbums: [...L.values()],
-      platforms: byMs(P), countries: byMs(C), shows: byMs(S), podMs, rich,
+      // Spotify logs episodes that were opened but barely played; only shows listened to for a minute count.
+      platforms: byMs(P), countries: byMs(C), shows: byMs(S).filter(([, v]) => v >= 60000), podMs, rich,
       skipRate: rich ? skips / rich : null, shuffleRate: rich ? shuf / rich : null, offlineRate: rich ? off / rich : null
     };
   }
@@ -661,7 +755,7 @@ const Core = (() => {
 
   // Everything about one artist, all time.
   function artistDetail(recs, name, minMs) {
-    const months = new Map(), T = new Map();
+    const months = new Map(), T = new Map(), L = new Map();
     let ms = 0, plays = 0, first = null, last = null, firstTrack = null;
     for (const r of recs) {
       if (r.k !== 'm' || r.ar !== name) continue;
@@ -673,6 +767,11 @@ const Core = (() => {
       let t = T.get(r.tr);
       if (!t) { t = { name: r.tr, ms: 0, plays: 0 }; T.set(r.tr, t); }
       t.ms += r.ms; if (r.ms >= minMs) t.plays++;
+      if (r.al) {
+        let l = L.get(r.al);
+        if (!l) { l = { name: r.al, ms: 0, plays: 0 }; L.set(r.al, l); }
+        l.ms += r.ms; if (r.ms >= minMs) l.plays++;
+      }
     }
     if (!months.size) return null;
     const keys = [...months.keys()].sort((a, b) => a - b);
@@ -684,7 +783,8 @@ const Core = (() => {
       if (!peak || v > peak.ms) peak = { key: k, y: Math.floor(k / 12), m: k % 12, ms: v };
     }
     return { name, ms, plays, first, last, firstTrack, series, peak, trackCount: T.size,
-      tracks: [...T.values()].sort((a, b) => b.ms - a.ms).slice(0, 15) };
+      tracks: [...T.values()].sort((a, b) => b.ms - a.ms).slice(0, 15),
+      albums: [...L.values()].sort((a, b) => b.ms - a.ms).slice(0, 8) };
   }
 
   // A year in review, Spotify Wrapped style. Builds on compute() and adds what a story needs:
@@ -748,7 +848,7 @@ const Core = (() => {
     let busiestMonth = 0;
     months.forEach((v, i) => { if (v > months[busiestMonth]) busiestMonth = i; });
     return {
-      year, ms: s.ms, plays: s.plays, days: s.days, first: s.first, last: s.last,
+      year, ms: s.ms, plays: s.plays, days: s.days, first: s.first, last: s.last, allArtists: s.topArtists,
       artistCount: s.artistCount, trackCount: s.trackCount,
       prevMs: prevHas ? prevMs : null,
       artists, tracks, albums,
@@ -767,7 +867,148 @@ const Core = (() => {
     };
   }
 
-  return { normalize, merge, compute, history, artistDetail, wrapped, platformName, DAY };
+  // Monthly series and peak for a filtered set of plays.
+  function series(months) {
+    if (!months.size) return { series: [], peak: null };
+    const keys = [...months.keys()].sort((a, b) => a - b), out = [];
+    let peak = null;
+    for (let k = keys[0]; k <= keys[keys.length - 1]; k++) {
+      const v = months.get(k) || 0;
+      out.push({ key: k, y: Math.floor(k / 12), m: k % 12, ms: v });
+      if (!peak || v > peak.ms) peak = { key: k, y: Math.floor(k / 12), m: k % 12, ms: v };
+    }
+    return { series: out, peak };
+  }
+
+  // Everything about one song, all time.
+  function trackDetail(recs, artist, track, minMs) {
+    const months = new Map(), days = new Map(), albums = new Map();
+    let ms = 0, plays = 0, first = null, last = null, skips = 0, rich = 0;
+    for (const r of recs) {
+      if (r.k !== 'm' || r.ar !== artist || r.tr !== track) continue;
+      const d = new Date(r.t), mk = d.getFullYear() * 12 + d.getMonth();
+      months.set(mk, (months.get(mk) || 0) + r.ms);
+      ms += r.ms;
+      if (r.ms >= minMs) {
+        plays++;
+        const dk = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+        days.set(dk, (days.get(dk) || 0) + 1);
+      }
+      if (r.al) albums.set(r.al, (albums.get(r.al) || 0) + 1);
+      if (r.x === 1) { rich++; if (r.sk) skips++; }
+      if (first === null) first = r.t;
+      last = r.t;
+    }
+    if (first === null) return null;
+    const album = [...albums].sort((a, b) => b[1] - a[1])[0];
+    return Object.assign({ artist, name: track, ms, plays, first, last, album: album ? album[0] : '',
+      skipRate: rich ? skips / rich : null,
+      days: [...days].sort((a, b) => b[1] - a[1] || b[0] - a[0]).slice(0, 8).map(([t, n]) => ({ t, n })) }, series(months));
+  }
+
+  // Everything about one album, all time.
+  function albumDetail(recs, artist, album, minMs) {
+    const months = new Map(), T = new Map();
+    let ms = 0, plays = 0, first = null, last = null;
+    for (const r of recs) {
+      if (r.k !== 'm' || r.ar !== artist || r.al !== album) continue;
+      const d = new Date(r.t), mk = d.getFullYear() * 12 + d.getMonth();
+      months.set(mk, (months.get(mk) || 0) + r.ms);
+      ms += r.ms; if (r.ms >= minMs) plays++;
+      let t = T.get(r.tr);
+      if (!t) { t = { name: r.tr, ms: 0, plays: 0 }; T.set(r.tr, t); }
+      t.ms += r.ms; if (r.ms >= minMs) t.plays++;
+      if (first === null) first = r.t;
+      last = r.t;
+    }
+    if (first === null) return null;
+    return Object.assign({ artist, name: album, ms, plays, first, last, trackCount: T.size,
+      tracks: [...T.values()].sort((a, b) => b.ms - a.ms) }, series(months));
+  }
+
+  // The same calendar day in earlier years: hours that day and its most played songs.
+  function onThisDay(recs, now, minMs) {
+    const out = [], M = now.getMonth(), D = now.getDate();
+    for (let back = 1; back <= 30; back++) {
+      const y = now.getFullYear() - back;
+      const from = new Date(y, M, D).getTime(), to = new Date(y, M, D + 1).getTime();
+      if (new Date(from).getDate() !== D) continue;  // Feb 29
+      let ms = 0;
+      const T = new Map();
+      for (let lo = 0, hi = recs.length; ;) {  // binary search: records are sorted by time
+        if (lo >= hi) {
+          for (let i = lo; i < recs.length && recs[i].t < to; i++) {
+            const r = recs[i];
+            if (r.k !== 'm') continue;
+            ms += r.ms;
+            if (r.ms < minMs) continue;
+            const k = r.ar + '\u0001' + r.tr;
+            const o = T.get(k) || { name: r.tr, artist: r.ar, n: 0 };
+            o.n++; T.set(k, o);
+          }
+          break;
+        }
+        const mid = (lo + hi) >> 1;
+        if (recs[mid].t < from) lo = mid + 1; else hi = mid;
+      }
+      if (ms) out.push({ y, back, ms, tracks: [...T.values()].sort((a, b) => b.n - a.n).slice(0, 3) });
+    }
+    return out;
+  }
+
+  // Search index of every artist, song, and album, with all-time totals.
+  function searchIndex(recs) {
+    const A = new Map(), T = new Map(), L = new Map();
+    const add = (map, key, init, r) => {
+      let o = map.get(key);
+      if (!o) { o = Object.assign(init, { ms: 0, n: 0 }); map.set(key, o); }
+      o.ms += r.ms; o.n++;
+    };
+    for (const r of recs) {
+      if (r.k !== 'm') continue;
+      add(A, r.ar, { kind: 'artist', name: r.ar, artist: r.ar }, r);
+      add(T, r.ar + '\u0001' + r.tr, { kind: 'track', name: r.tr, artist: r.ar }, r);
+      if (r.al) add(L, r.ar + '\u0001' + r.al, { kind: 'album', name: r.al, artist: r.ar }, r);
+    }
+    const fold = s => String(s).normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    const items = [...A.values(), ...T.values(), ...L.values()];
+    for (const it of items) it.key = fold(it.name) + '\n' + fold(it.artist);
+    return { items, fold };
+  }
+
+  function search(index, query, limits = { artist: 5, track: 8, album: 5 }) {
+    const q = index.fold(query).trim();
+    if (!q) return [];
+    const words = q.split(/\s+/);
+    const hits = [];
+    for (const it of index.items) {
+      if (!words.every(w => it.key.includes(w))) continue;
+      const name = it.key.split('\n')[0];
+      const rank = name === q ? 0 : name.startsWith(q) ? 1 : name.includes(q) ? 2 : 3;
+      hits.push({ it, rank });
+    }
+    hits.sort((a, b) => a.rank - b.rank || b.it.ms - a.it.ms);
+    const out = [], count = { artist: 0, track: 0, album: 0 };
+    for (const h of hits) if (count[h.it.kind]++ < limits[h.it.kind]) out.push(h.it);
+    return out;
+  }
+
+  // Hours per genre, from each artist's hours and the genres Spotify lists for them.
+  function genreTotals(artists, genresOf) {
+    const G = new Map();
+    let covered = 0, total = 0;
+    for (const a of artists) {
+      total += a.ms;
+      const gs = genresOf[a.name];
+      if (!gs || !gs.length) continue;
+      covered += a.ms;
+      for (const g of gs) G.set(g, (G.get(g) || 0) + a.ms);
+    }
+    return { list: [...G].sort((a, b) => b[1] - a[1]), coverage: total ? covered / total : 0 };
+  }
+
+  return { normalize, merge, compute, history, artistDetail, trackDetail, albumDetail, onThisDay, searchIndex, search,
+    genreTotals, wrapped, platformName, DAY };
 })();
 if (typeof module !== 'undefined') module.exports = Core;
 </script>
@@ -777,13 +1018,13 @@ if (typeof module !== 'undefined') module.exports = Core;
   const $ = id => document.getElementById(id);
   const DAY = Core.DAY;
   const state = { records: null, year: null, period: { kind: 'all' }, range: null, tab: 'artists', sort: 'ms', minMs: 30000,
-    hist: null, histKey: '', recentLimit: 15, recentFilter: '' };
+    hist: null, histKey: '', recentLimit: 15, recentFilter: '', genres: {}, st: null, forgot: null, forgotAll: false };
   const charts = {};
 
   /* ---------- server mode (when served by the Liner Notes container) ---------- */
   const API = (document.querySelector('meta[name="liner-notes-api"]') || {}).content || '';
   const COLS = ['t', 'ms', 'k', 'tr', 'ar', 'al', 'pf', 'cc', 'sk', 'sh', 'off', 'x'];
-  const toRow = r => COLS.map(c => typeof r[c] === 'boolean' ? (r[c] ? 1 : 0) : r[c]);
+  const toRow = r => COLS.map(c => typeof r[c] === 'boolean' ? (r[c] ? 1 : 0) : r[c]).concat(r.u || '');
   const fromRow = a => ({ t: a[0], ms: a[1], k: a[2], tr: a[3], ar: a[4], al: a[5], pf: a[6], cc: a[7], sk: !!a[8], sh: !!a[9], off: !!a[10], x: a[11] });
   async function api(path, opts = {}) {
     const headers = { 'X-Liner-Notes': '1' };
@@ -836,6 +1077,54 @@ if (typeof module !== 'undefined') module.exports = Core;
   let regionNames = null;
   try { regionNames = new Intl.DisplayNames(undefined, { type: 'region' }); } catch (e) {}
   const country = cc => { try { return (regionNames && regionNames.of(cc)) || cc; } catch (e) { return cc; } };
+
+  /* ---------- artwork (server mode): album covers and artist photos looked up by the server ---------- */
+  const ART = { a: new Map(), t: new Map(), l: new Map(), g: new Map(), queue: { a: new Set(), t: new Set(), l: new Set() }, timer: null };
+  const RETRY_ART = 10 * 60000;  // the server fills artwork in over time, so ask again after a while
+  const artA = (name, cls = '') => API ? `<span class="art round ${cls}" data-art-a="${esc(name)}" aria-hidden="true"></span>` : '';
+  const artT = (ar, tr, cls = '') => API ? `<span class="art ${cls}" data-art-ar="${esc(ar)}" data-art-t="${esc(tr)}" aria-hidden="true"></span>` : '';
+  const artL = (ar, al, cls = '') => API ? `<span class="art ${cls}" data-art-ar="${esc(ar)}" data-art-l="${esc(al)}" aria-hidden="true"></span>` : '';
+  const artKey = el => el.dataset.artA !== undefined ? ['a', el.dataset.artA]
+    : el.dataset.artT !== undefined ? ['t', el.dataset.artAr + '\u0001' + el.dataset.artT] : ['l', el.dataset.artAr + '\u0001' + el.dataset.artL];
+  function applyArt(el) {
+    const [kind, key] = artKey(el);
+    const hit = ART[kind].get(key);
+    if (hit && hit.url) { el.style.backgroundImage = `url("${hit.url.replace(/["\\]/g, '')}")`; el.dataset.done = '1'; }
+    return hit;
+  }
+  function paint(root = document) {
+    if (!API) return;
+    root.querySelectorAll('[data-art-a]:not([data-done]),[data-art-t]:not([data-done]),[data-art-l]:not([data-done])').forEach(el => {
+      const hit = applyArt(el);
+      if (!hit || (!hit.url && Date.now() - hit.at > RETRY_ART)) { const [kind, key] = artKey(el); ART.queue[kind].add(key); }
+    });
+    if (!ART.timer && (ART.queue.a.size || ART.queue.t.size || ART.queue.l.size)) ART.timer = setTimeout(fetchArt, 40);
+  }
+  async function fetchArt() {
+    ART.timer = null;
+    const q = ART.queue, take = set => [...set].slice(0, 400);
+    const a = take(q.a), t = take(q.t), l = take(q.l);
+    a.forEach(k => q.a.delete(k)); t.forEach(k => q.t.delete(k)); l.forEach(k => q.l.delete(k));
+    let res;
+    try {
+      res = await api('api/meta', { method: 'POST', body: JSON.stringify({
+        artists: a, tracks: t.map(k => k.split('\u0001')), albums: l.map(k => k.split('\u0001')) }) });
+    } catch (e) { return; }
+    const now = Date.now();
+    a.forEach(k => { const m = res.artists[k]; ART.a.set(k, { url: m && m.image, at: now }); if (m && m.genres.length) ART.g.set(k, m.genres); });
+    t.forEach(k => { const m = res.tracks[k]; ART.t.set(k, { url: m && m.image, at: now }); });
+    l.forEach(k => ART.l.set(k, { url: res.albums[k], at: now }));
+    document.querySelectorAll('[data-art-a]:not([data-done]),[data-art-t]:not([data-done]),[data-art-l]:not([data-done])').forEach(applyArt);
+    if (a.some(k => ART.g.has(k))) renderDlgChips();
+    if (q.a.size || q.t.size || q.l.size) ART.timer = setTimeout(fetchArt, 40);
+  }
+  let genresAt = 0;
+  async function loadGenres(force) {
+    if (!API || (!force && Date.now() - genresAt < 5 * 60000)) return;
+    genresAt = Date.now();
+    try { state.genres = (await api('api/genres')).artists || {}; } catch (e) { return; }
+    if (state.records && !$('dash').hidden) renderHabits(Core.compute(state.records, { from: state.range.from, to: state.range.to, minMs: state.minMs }));
+  }
 
   /* ---------- storage (IndexedDB, this browser only) ---------- */
   const DB = {
@@ -943,8 +1232,8 @@ if (typeof module !== 'undefined') module.exports = Core;
   }
 
   /* ---------- screens ---------- */
-  function showIntake() { $('loading').hidden = true; $('intake').hidden = false; $('dash').hidden = true; $('tools').hidden = true; }
-  function showDash() { $('loading').hidden = true; $('intake').hidden = true; $('dash').hidden = false; $('tools').hidden = false; }
+  function showIntake() { $('loading').hidden = true; $('intake').hidden = false; $('dash').hidden = true; $('tools').hidden = true; $('searchBox').hidden = true; }
+  function showDash() { $('loading').hidden = true; $('intake').hidden = true; $('dash').hidden = false; $('tools').hidden = false; $('searchBox').hidden = false; }
 
   /* ---------- rendering ---------- */
   function themeCharts() {
@@ -977,11 +1266,14 @@ if (typeof module !== 'undefined') module.exports = Core;
     renderHero(s, hist, hasCharts);
     renderWrappedCta(hist);
     renderRecent();
+    renderOnThisDay();
     renderTop(s);
     renderHeat(s);
     renderHabits(s);
     renderYearTable(hist);
     if (hasCharts) renderTrajectories(hist);
+    renderForgotten();
+    paint();
     const all = state.records.filter(r => r.k === 'm');
     $('coverage').textContent = all.length
       ? fmtN(all.length) + ' song plays from ' + fmtDate(all[0].t) + ' to ' + fmtDate(all[all.length - 1].t) + (API ? ', stored on your server.' : ', stored only in this browser.')
@@ -1126,8 +1418,8 @@ if (typeof module !== 'undefined') module.exports = Core;
     const rows = [...list].sort((a, b) => b[key] - a[key] || b.ms - a.ms).slice(0, 50);
     const max = rows.length ? rows[0][key] || 1 : 1;
     $('topList').innerHTML = rows.length ? rows.map((r, i) =>
-      `<li><button class="row" type="button" data-artist="${esc(r.artist)}" style="--w:${(r[key] / max * 100).toFixed(1)}%">
-        <span class="rank-n">${i + 1}</span>
+      `<li><button class="row${API ? ' a' : ''}" type="button" data-artist="${esc(r.artist)}"${state.tab === 'tracks' ? ` data-track="${esc(r.name)}"` : state.tab === 'albums' ? ` data-album="${esc(r.name)}"` : ''} style="--w:${(r[key] / max * 100).toFixed(1)}%">
+        <span class="rank-n">${i + 1}</span>${state.tab === 'artists' ? artA(r.name) : state.tab === 'tracks' ? artT(r.artist, r.name) : artL(r.artist, r.name)}
         <span class="who"><span class="nm">${esc(r.name)}</span>${r.sub ? `<span class="sub">${esc(r.sub)}</span>` : ''}</span>
         <span class="val">${key === 'ms' ? fmtH(r.ms) : fmtN(r.plays) + ' plays'}</span></button></li>`).join('')
       : `<li class="empty">${state.tab === 'albums' ? 'Album names only come with the extended history export.' : 'Nothing here for this period.'}</li>`;
@@ -1176,9 +1468,16 @@ if (typeof module !== 'undefined') module.exports = Core;
     $('habits').innerHTML = rich ? [
       ['Skipped', pct(s.skipRate)], ['On shuffle', pct(s.shuffleRate)], ['Played offline', pct(s.offlineRate)]
     ].map(([t, v]) => `<div><dt>${t}</dt><dd class="num">${v}</dd></div>`).join('') : '';
+    const g = API ? Core.genreTotals(s.topArtists, state.genres) : { list: [], coverage: 0 };
+    $('genres').innerHTML = g.list.length && g.coverage >= 0.1
+      ? meters('Genres', g.list.slice(0, 8), x => x.replace(/\b\w/g, c => c.toUpperCase()), tok('--c5'))
+        + `<p class="caption">From the genres Spotify lists for the artists behind ${pct(g.coverage)} of this listening. An artist with several genres counts toward each.</p>`
+      : '';
     $('platforms').innerHTML = meters('Devices', s.platforms.slice(0, 8), x => x);
     $('countries').innerHTML = s.countries.length > 1 ? meters('Countries', s.countries.slice(0, 6), country, tok('--c4')) : '';
-    $('shows').innerHTML = s.shows.length ? meters(`Podcasts (${fmtH(s.podMs)} total)`, s.shows.slice(0, 8), x => x, tok('--c3')) : '';
+    // No podcast listening in this period: leave the section off entirely.
+    $('shows').innerHTML = s.shows.length ? meters(`Podcasts (${fmtH(s.shows.reduce((a, [, v]) => a + v, 0))} total)`, s.shows.slice(0, 8), x => x, tok('--c3')) : '';
+    $('shows').hidden = !s.shows.length;
   }
 
   function renderYearTable(hist) {
@@ -1188,7 +1487,7 @@ if (typeof module !== 'undefined') module.exports = Core;
         <td class="y"><button type="button" data-year="${y.y}" aria-pressed="${y.y === state.year}">${y.y}</button><button type="button" class="wr-link" data-wrapped="${y.y}" aria-label="Play your ${y.y} Wrapped">Wrapped</button></td>
         <td class="h"><div class="hb"><i style="width:${(y.ms / max * 100).toFixed(1)}%"></i><span>${fmtH(y.ms)}</span></div></td>
         <td><button class="row" type="button" data-artist="${esc(y.topArtist)}" style="--w:0%;padding:0;display:block">${esc(y.topArtist)}<span class="s">${fmtH(y.topArtistMs)}</span></button></td>
-        <td>${esc(y.topTrack)}<span class="s">${esc(y.topTrackArtist)}</span></td>
+        <td><button class="row" type="button" data-artist="${esc(y.topTrackArtist)}" data-track="${esc(y.topTrack)}" style="--w:0%;padding:0;display:block">${esc(y.topTrack)}<span class="s">${esc(y.topTrackArtist)}</span></button></td>
         <td class="num">${fmtN(y.newArtists)}<span class="s">of ${fmtN(y.artists)} played</span></td></tr>`).join('') + '</tbody>';
   }
 
@@ -1214,28 +1513,103 @@ if (typeof module !== 'undefined') module.exports = Core;
     });
   }
 
-  function openArtist(name) {
+  /* ---------- detail panel: one artist, song, or album ---------- */
+  // Panels opened from inside a panel stack up, so Back returns to the one before.
+  const dlgStack = [];
+  let dlgCurrent = null;
+  function openDetail(kind, artist, name, push = true) {
+    const dlg = $('dlg');
+    if (push && dlg.open && dlgCurrent) dlgStack.push(dlgCurrent);
+    if (!dlg.open) dlgStack.length = 0;
+    const ok = kind === 'track' ? showTrack(artist, name) : kind === 'album' ? showAlbum(artist, name) : showArtist(artist);
+    if (!ok) { if (push) dlgStack.pop(); return; }
+    dlgCurrent = { kind, artist, name };
+    $('dlgBack').hidden = !dlgStack.length;
+    if (!dlg.open) dlg.showModal();
+    dlg.querySelector('.dlg').scrollTop = 0;
+    dlg.scrollTop = 0;
+    paint(dlg);
+  }
+  function setHead(title, sub, artHtml) {
+    $('dlgTitle').textContent = title;
+    $('dlgSub').hidden = !sub;
+    $('dlgSub').innerHTML = sub || '';
+    const art = $('dlgArt');
+    art.hidden = !API;
+    if (API) { art.outerHTML = artHtml.replace('<span class="', '<span id="dlgArt" class="'); }
+    renderDlgChips();
+  }
+  function renderDlgChips() {
+    const chips = $('dlgChips'), gs = dlgCurrent && dlgCurrent.kind === 'artist' ? ART.g.get(dlgCurrent.artist) || state.genres[dlgCurrent.artist] : null;
+    chips.hidden = !gs || !gs.length;
+    chips.innerHTML = gs ? gs.slice(0, 6).map(g => `<li>${esc(g)}</li>`).join('') : '';
+  }
+  function detailChart(series) {
+    if (!themeCharts()) return;
+    makeChart('dlgChart', {
+      type: 'bar',
+      data: { labels: series.map(m => monthName(m.y, m.m)),
+        datasets: [{ data: series.map(m => +(m.ms / 36e5).toFixed(2)), backgroundColor: tok('--accent'), borderRadius: 2, barPercentage: 1, categoryPercentage: .86 }] },
+      options: { maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => fmtH(series[c.dataIndex].ms) } } },
+        scales: { x: { grid: { display: false }, ticks: { autoSkip: true, maxRotation: 0, maxTicksLimit: 8 } },
+          y: { beginAtZero: true, ticks: { callback: v => v + ' h', maxTicksLimit: 4 } } } }
+    });
+  }
+  const songRows = (artist, tracks, withArt) => {
+    const max = tracks.length ? tracks[0].ms : 1;
+    return tracks.map((t, i) => `<li><button class="row${withArt && API ? ' a' : ''}" type="button" data-artist="${esc(artist)}" data-track="${esc(t.name)}" style="--w:${(t.ms / max * 100).toFixed(1)}%">
+      <span class="rank-n">${i + 1}</span>${withArt ? artT(artist, t.name) : ''}<span class="who"><span class="nm">${esc(t.name)}</span><span class="sub">${fmtN(t.plays)} plays</span></span><span class="val">${fmtH(t.ms)}</span></button></li>`).join('');
+  };
+  const byLink = artist => `by <button type="button" class="linkish" data-artist="${esc(artist)}">${esc(artist)}</button>`;
+
+  function showArtist(name) {
     const a = Core.artistDetail(state.records, name, state.minMs);
-    if (!a) return;
-    $('dlgTitle').textContent = a.name;
+    if (!a) return false;
+    dlgCurrent = { kind: 'artist', artist: name };
+    setHead(a.name, '', artA(a.name, 'big'));
     $('dlgLede').textContent = `${fmtH(a.ms)} across ${fmtN(a.plays)} plays of ${fmtN(a.trackCount)} songs. First heard ${fmtDate(a.first)} with “${a.firstTrack}”; last played ${fmtDate(a.last)}.`;
     $('dlgCaption').textContent = a.peak ? `Peak month: ${monthName(a.peak.y, a.peak.m, 'long')}, ${fmtH(a.peak.ms)}.` : '';
-    const max = a.tracks.length ? a.tracks[0].ms : 1;
-    $('dlgList').innerHTML = a.tracks.map((t, i) =>
-      `<li><div class="row" style="--w:${(t.ms / max * 100).toFixed(1)}%;cursor:default"><span class="rank-n">${i + 1}</span><span class="who"><span class="nm">${esc(t.name)}</span><span class="sub">${fmtN(t.plays)} plays</span></span><span class="val">${fmtH(t.ms)}</span></div></li>`).join('');
-    const dlg = $('dlg');
-    if (!dlg.open) dlg.showModal();
-    if (themeCharts()) {
-      makeChart('dlgChart', {
-        type: 'bar',
-        data: { labels: a.series.map(m => monthName(m.y, m.m)),
-          datasets: [{ data: a.series.map(m => +(m.ms / 36e5).toFixed(2)), backgroundColor: tok('--accent'), borderRadius: 2, barPercentage: 1, categoryPercentage: .86 }] },
-        options: { maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => fmtH(a.series[c.dataIndex].ms) } } },
-          scales: { x: { grid: { display: false }, ticks: { autoSkip: true, maxRotation: 0, maxTicksLimit: 8 } },
-            y: { beginAtZero: true, ticks: { callback: v => v + ' h', maxTicksLimit: 4 } } } }
-      });
-    }
+    $('dlgListH').textContent = 'Most played songs';
+    $('dlgList').innerHTML = songRows(a.name, a.tracks, true);
+    const albums = a.albums.length > 1 ? a.albums : [];
+    $('dlgList2H').hidden = $('dlgList2').hidden = !albums.length;
+    const amax = albums.length ? albums[0].ms : 1;
+    $('dlgList2').innerHTML = albums.map((l, i) => `<li><button class="row${API ? ' a' : ''}" type="button" data-artist="${esc(a.name)}" data-album="${esc(l.name)}" style="--w:${(l.ms / amax * 100).toFixed(1)}%">
+      <span class="rank-n">${i + 1}</span>${artL(a.name, l.name)}<span class="who"><span class="nm">${esc(l.name)}</span><span class="sub">${fmtN(l.plays)} plays</span></span><span class="val">${fmtH(l.ms)}</span></button></li>`).join('');
+    detailChart(a.series);
+    return true;
   }
+
+  function showTrack(artist, track) {
+    const t = Core.trackDetail(state.records, artist, track, state.minMs);
+    if (!t) return false;
+    dlgCurrent = { kind: 'track', artist, name: track };
+    setHead(t.name, byLink(artist) + (t.album ? ` · from <button type="button" class="linkish" data-artist="${esc(artist)}" data-album="${esc(t.album)}">${esc(t.album)}</button>` : ''), artT(artist, track, 'big'));
+    const skip = t.skipRate != null && t.skipRate > 0 ? ` You skipped it ${pct(t.skipRate)} of the time.` : '';
+    $('dlgLede').textContent = `${fmtN(t.plays)} plays, ${fmtH(t.ms)} in all. First played ${fmtDate(t.first)}; last played ${fmtDate(t.last)}.${skip}`;
+    $('dlgCaption').textContent = t.peak ? `Peak month: ${monthName(t.peak.y, t.peak.m, 'long')}, ${fmtH(t.peak.ms)}.` : '';
+    const days = t.days.filter(d => d.n > 1);
+    $('dlgListH').textContent = days.length ? 'Most plays in one day' : '';
+    $('dlgList').innerHTML = days.length ? `<li style="border:0"><ol class="days">${days.map(d => `<li><span>${esc(new Date(d.t).toLocaleDateString(undefined, { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' }))}</span><span>${fmtN(d.n)} plays</span></li>`).join('')}</ol></li>` : '';
+    $('dlgList2H').hidden = $('dlgList2').hidden = true;
+    detailChart(t.series);
+    return true;
+  }
+
+  function showAlbum(artist, album) {
+    const l = Core.albumDetail(state.records, artist, album, state.minMs);
+    if (!l) return false;
+    dlgCurrent = { kind: 'album', artist, name: album };
+    setHead(l.name, byLink(artist), artL(artist, album, 'big'));
+    $('dlgLede').textContent = `${fmtH(l.ms)} across ${fmtN(l.plays)} plays of ${fmtN(l.trackCount)} ${l.trackCount === 1 ? 'song' : 'songs'}. First played ${fmtDate(l.first)}; last played ${fmtDate(l.last)}.`;
+    $('dlgCaption').textContent = l.peak ? `Peak month: ${monthName(l.peak.y, l.peak.m, 'long')}, ${fmtH(l.peak.ms)}.` : '';
+    $('dlgListH').textContent = 'Songs you played from it';
+    $('dlgList').innerHTML = songRows(artist, l.tracks, false);
+    $('dlgList2H').hidden = $('dlgList2').hidden = true;
+    detailChart(l.series);
+    return true;
+  }
+  const openArtist = name => openDetail('artist', name);
 
   /* ---------- wrapped (year in review) ---------- */
   // Fixed, high-contrast color pairs so the story looks the same in light and dark mode.
@@ -1282,7 +1656,7 @@ if (typeof module !== 'undefined') module.exports = Core;
       <div class="wr-ml" aria-hidden="true">${w.months.map((_, i) => `<span>${monthShort(i)}</span>`).join('')}</div></div>
       <p class="wr-p">${monthLong(w.busiestMonth)} was your biggest month, at ${hoursPhrase(w.months[w.busiestMonth])}.</p>`, 'Minutes');
 
-    add(`<p class="wr-k">Your top artist</p>
+    add(`${artA(w.top.name, 'wr-art')}<p class="wr-k">Your top artist</p>
       <h2 class="wr-h">${esc(w.top.name)}</h2>
       <p class="wr-p">${hoursPhrase(w.top.ms)} across ${fmtN(w.top.plays)} plays of ${fmtN(w.top.songs)} ${w.top.songs === 1 ? 'song' : 'songs'}.
         That's ${Math.max(1, Math.round(w.top.share * 100))}% of everything you played.</p>
@@ -1290,11 +1664,20 @@ if (typeof module !== 'undefined') module.exports = Core;
 
     if (w.artists.length > 1) add(`<p class="wr-k">Your top artists</p>${list(w.artists, r => fmtH(r.ms))}`, 'Top artists');
 
-    if (w.topTrack) add(`<p class="wr-k">Your song of the year</p>
+    if (w.topTrack) add(`${artT(w.topTrack.artist, w.topTrack.name, 'wr-art')}<p class="wr-k">Your song of the year</p>
       <h2 class="wr-h">${esc(w.topTrack.name)}<small>${esc(w.topTrack.artist)}</small></h2>
       <p class="wr-p">You played it ${fmtN(w.topTrack.plays)} times, starting ${new Date(w.topTrack.first).toLocaleDateString(undefined, { month: 'long', day: 'numeric' })}.</p>`, 'Top song');
 
     if (w.tracks.length > 1) add(`<p class="wr-k">Your top songs</p>${list(w.tracks, r => fmtN(r.plays) + ' plays')}`, 'Top songs');
+
+    const gt = API ? Core.genreTotals(w.allArtists, state.genres) : { list: [], coverage: 0 };
+    if (gt.list.length >= 3 && gt.coverage >= 0.25) {
+      const cap = x => x.replace(/\b\w/g, c => c.toUpperCase());
+      add(`<p class="wr-k">Your top genres</p>
+        <h2 class="wr-h" style="font-size:clamp(2rem,9vw,3rem)">${esc(cap(gt.list[0][0]))}</h2>
+        ${list(gt.list.slice(1, 5).map(([g, ms]) => ({ name: cap(g), ms })), r => fmtH(r.ms), 2)}
+        <p class="wr-hint">From the genres Spotify lists for your artists.</p>`, 'Top genres');
+    }
 
     if (w.repeat) add(`<p class="wr-k">On ${monthLong(w.repeat.m)} ${w.repeat.d}</p>
       <h2 class="wr-h">${fmtN(w.repeat.n)} times<small>“${esc(w.repeat.track)}” by ${esc(w.repeat.artist)}</small></h2>
@@ -1339,6 +1722,7 @@ if (typeof module !== 'undefined') module.exports = Core;
       </div>
       <div class="wr-actions">
         <button type="button" class="solid" id="wrSave">Save as image</button>
+        ${API && state.st && state.st.connected && !state.st.needs_reconnect ? '<button type="button" id="wrPlaylist">Make a playlist of my top songs</button>' : ''}
         <button type="button" id="wrAgain">Start over</button>
       </div>
       <p class="wr-hint" id="wrSaveMsg" role="status"></p>`, 'Summary');
@@ -1355,6 +1739,7 @@ if (typeof module !== 'undefined') module.exports = Core;
     $('wrSlide').innerHTML = wr.slides[wr.i].html;
     $('wrSlide').scrollTop = 0;
     $('wrSlide').setAttribute('aria-label', `${wr.slides[wr.i].label}, ${wr.i + 1} of ${wr.slides.length}`);
+    paint($('wrSlide'));
   }
 
   function openWrapped(year) {
@@ -1504,10 +1889,11 @@ if (typeof module !== 'undefined') module.exports = Core;
       return null;
     }
     renderSync(st);
+    state.st = st;
     if (st.user) {
       const nav = $('userNav');
       nav.hidden = false;
-      nav.innerHTML = `<a href="account">${esc(st.user.name || 'Account')}</a>` + (st.user.is_admin ? '<a href="admin">Admin</a>' : '')
+      nav.innerHTML = '<a href="compare">Compare</a>' + `<a href="account">${esc(st.user.name || 'Account')}</a>` + (st.user.is_admin ? '<a href="admin">Admin</a>' : '')
         + '<button type="button" class="linklike" id="signOut">Sign out</button>';
     }
     if (reloadIfChanged && st.user) {
@@ -1515,6 +1901,7 @@ if (typeof module !== 'undefined') module.exports = Core;
         if (await pullRecords(st) && state.records.length) { showDash(); render(); }
       } catch (e) {}
     }
+    if (state.records && state.records.length) { loadGenres(); loadForgotten(); }
     return st;
   }
 
@@ -1643,7 +2030,7 @@ if (typeof module !== 'undefined') module.exports = Core;
     }
     $('recentH').textContent = range.live ? 'Recently played' : `Plays ${range.phrase}`;
     $('recentIntro').textContent = total
-      ? `${shown.length < total ? `The latest ${fmtN(shown.length)} of ${fmtN(total)}` : `All ${fmtN(total)}`} plays${q ? ` matching “${state.recentFilter.trim()}”` : ''}${range.live ? '' : ', newest first'}. Select one to see that artist.`
+      ? `${shown.length < total ? `The latest ${fmtN(shown.length)} of ${fmtN(total)}` : `All ${fmtN(total)}`} plays${q ? ` matching “${state.recentFilter.trim()}”` : ''}${range.live ? '' : ', newest first'}. Select one to see that song.`
       : '';
     let html = '', day = null;
     for (const r of shown) {
@@ -1655,17 +2042,77 @@ if (typeof module !== 'undefined') module.exports = Core;
         ? `<span title="Spotify doesn't report how much of a synced play was heard, so this is the song's length">${mmss(r.ms)}</span>`
         : short ? `Skipped at ${mmss(r.ms)}` : mmss(r.ms);
       const tag = music ? '' : '<span class="ptag">Podcast</span>';
-      const inner = `<span class="pt">${esc(clock(r.t))}</span>
+      const inner = `<span class="pt">${esc(clock(r.t))}</span>${API ? (music ? artT(r.ar, r.tr, 'sm') : '<span class="art sm" aria-hidden="true"></span>') : ''}
         <span class="who"><span class="nm">${esc(r.tr || 'Untitled')}</span><span class="sub">${esc(r.ar)}${tag}</span></span>
         <span class="pal">${esc(r.al || '')}</span><span class="plen">${len}</span>`;
       html += music
-        ? `<li><button class="play${short ? ' short' : ''}" type="button" data-artist="${esc(r.ar)}">${inner}</button></li>`
-        : `<li><div class="play">${inner}</div></li>`;
+        ? `<li><button class="play${short ? ' short' : ''}${API ? ' a' : ''}" type="button" data-artist="${esc(r.ar)}" data-track="${esc(r.tr)}">${inner}</button></li>`
+        : `<li><div class="play${API ? ' a' : ''}">${inner}</div></li>`;
     }
     if (day !== null) html += '</ol>';
     $('recentList').innerHTML = html || `<p class="empty">${q ? `No plays match “${esc(state.recentFilter.trim())}” in this period.` : 'No plays in this period.'}</p>`;
     $('recentMore').hidden = shown.length >= total;
     $('recentMore').textContent = `Show ${fmtN(Math.min(50, total - shown.length))} more`;
+    paint($('recentList'));
+  }
+
+  /* ---------- on this day ---------- */
+  function renderOnThisDay() {
+    const days = Core.onThisDay(state.records, new Date(), state.minMs);
+    $('otdBlock').hidden = !days.length;
+    if (!days.length) return;
+    const today = new Date().toLocaleDateString(undefined, { month: 'long', day: 'numeric' });
+    $('otdIntro').textContent = `What you were playing on ${today} in earlier years.`;
+    $('otd').innerHTML = days.map(d => `<div class="otd-card"><h3>${d.y}</h3>
+      <p>${d.back === 1 ? 'A year ago' : d.back + ' years ago'} · ${hoursPhrase(d.ms)}</p>
+      ${d.tracks.map(t => `<button type="button" data-artist="${esc(t.artist)}" data-track="${esc(t.name)}">${artT(t.artist, t.name, 'sm')}
+        <span class="who"><span class="nm">${esc(t.name)}</span><span class="sub">${esc(t.artist)}${t.n > 1 ? ` · ${t.n} plays` : ''}</span></span></button>`).join('')}
+    </div>`).join('');
+    paint($('otd'));
+  }
+
+  /* ---------- forgotten favorites (server mode) ---------- */
+  let forgotKey = '';
+  async function loadForgotten() {
+    if (!API || !state.st) return;
+    const key = state.st.version + ':' + state.st.reset;
+    if (key === forgotKey) return;
+    forgotKey = key;
+    try { state.forgot = await api('api/forgotten'); } catch (e) { forgotKey = ''; return; }
+    renderForgotten();
+  }
+  function renderForgotten() {
+    const f = state.forgot;
+    $('forgotBlock').hidden = !f || !f.songs.length;
+    if (!f || !f.songs.length) return;
+    const rows = state.forgotAll ? f.songs : f.songs.slice(0, 10);
+    const max = f.songs[0].plays || 1;
+    const monthYear = t => new Date(t).toLocaleDateString(undefined, { month: 'short', year: 'numeric' });
+    $('forgotList').innerHTML = rows.map((r, i) => `<li><button class="row a" type="button" data-artist="${esc(r.ar)}" data-track="${esc(r.tr)}" style="--w:${(r.plays / max * 100).toFixed(1)}%">
+      <span class="rank-n">${i + 1}</span>${artT(r.ar, r.tr)}
+      <span class="who"><span class="nm">${esc(r.tr)}</span><span class="sub">${esc(r.ar)} · last played ${esc(monthYear(r.last))}</span></span>
+      <span class="val">${fmtN(r.plays)} plays</span></button></li>`).join('');
+    $('forgotMore').hidden = state.forgotAll || f.songs.length <= 10;
+    $('forgotMore').textContent = `Show all ${f.songs.length}`;
+    $('forgotArtists').innerHTML = f.artists.length ? 'Artists you\'ve drifted from: ' + f.artists.map(a =>
+      `<button type="button" data-artist="${esc(a.ar)}">${esc(a.ar)}</button> (${fmtH(a.ms)}, last ${new Date(a.last).getFullYear()})`).join(', ') + '.' : '';
+    const btn = $('forgotPlaylist'), needs = (f.missing || []).includes('making playlists');
+    btn.hidden = !f.can_playlist;
+    btn.disabled = needs;
+    btn.title = needs ? 'Reconnect Spotify on your account page first' : '';
+    if (needs && $('forgotMsg').hidden) showForgotMsg('To make playlists, <a href="account">reconnect Spotify</a> so Liner Notes can add them to your account.');
+    paint($('forgotList'));
+  }
+  function showForgotMsg(html) { $('forgotMsg').hidden = false; $('forgotMsg').innerHTML = html; }
+  async function makePlaylist(body, btn, show) {
+    btn.disabled = true;
+    const label = btn.textContent;
+    btn.textContent = 'Making playlist…';
+    try {
+      const r = await api('api/playlist', { method: 'POST', body: JSON.stringify(body) });
+      show(`${esc(r.message)} <a href="${esc(r.url)}" target="_blank" rel="noopener">Open in Spotify</a>`);
+    } catch (e) { show(esc(e.message)); }
+    finally { btn.disabled = false; btn.textContent = label; }
   }
 
   /* ---------- events ---------- */
@@ -1685,6 +2132,10 @@ if (typeof module !== 'undefined') module.exports = Core;
     if (wb) { openWrapped(wb.dataset.wrapped); return; }
     if (e.target.closest('#wrSave')) { saveWrappedImage(); return; }
     if (e.target.closest('#wrAgain')) { showWrappedSlide(0); return; }
+    if (e.target.closest('#wrPlaylist')) {
+      makePlaylist({ kind: 'year', year: wr.data.year }, e.target.closest('#wrPlaylist'), html => { $('wrSaveMsg').innerHTML = html; });
+      return;
+    }
     const yb = e.target.closest('[data-year]');
     if (yb) { setYear(yb.dataset.year); return; }
     const tb = e.target.closest('[data-tab]');
@@ -1702,7 +2153,13 @@ if (typeof module !== 'undefined') module.exports = Core;
       return;
     }
     const ab = e.target.closest('[data-artist]');
-    if (ab && !ab.closest('dialog')) openArtist(ab.dataset.artist);
+    if (ab && !ab.closest('#wrap')) {
+      closeSearch();
+      const kind = ab.dataset.track !== undefined ? 'track' : ab.dataset.album !== undefined ? 'album' : 'artist';
+      openDetail(kind, ab.dataset.artist, kind === 'track' ? ab.dataset.track : ab.dataset.album);
+      return;
+    }
+    if (!e.target.closest('#searchBox')) closeSearch();
   });
   $('minMs').addEventListener('change', e => {
     state.minMs = +e.target.value;
@@ -1759,6 +2216,53 @@ if (typeof module !== 'undefined') module.exports = Core;
   window.addEventListener('hashchange', () => { if (/[#&]wrapped=/.test(location.hash)) return; const p = periodFromHash(); if (periodToHash(p) !== periodToHash(state.period)) setPeriod(p); });
 
   $('dlgClose').addEventListener('click', () => $('dlg').close());
+  $('dlgBack').addEventListener('click', () => {
+    const prev = dlgStack.pop();
+    if (prev) openDetail(prev.kind, prev.artist, prev.name, false);
+  });
+  $('dlg').addEventListener('close', () => { dlgStack.length = 0; dlgCurrent = null; });
+  $('forgotMore').addEventListener('click', () => { state.forgotAll = true; renderForgotten(); });
+  $('forgotPlaylist').addEventListener('click', e => makePlaylist({ kind: 'forgotten' }, e.currentTarget, showForgotMsg));
+
+  /* ---------- search ---------- */
+  let searchIdx = null, searchKey = '';
+  const qIn = $('q'), qOut = $('qResults');
+  function closeSearch() { qOut.hidden = true; qIn.setAttribute('aria-expanded', 'false'); }
+  function runSearch() {
+    if (!state.records) return;
+    const key = state.records.length + ':' + (state.records.length ? state.records[state.records.length - 1].t : 0);
+    if (key !== searchKey) { searchIdx = Core.searchIndex(state.records); searchKey = key; }
+    const query = qIn.value.trim();
+    if (!query) { closeSearch(); return; }
+    const hits = Core.search(searchIdx, query);
+    const group = (kind, title) => {
+      const list = hits.filter(h => h.kind === kind);
+      return list.length ? `<h3>${title}</h3>` + list.map(h => `<button type="button" class="q-item" data-artist="${esc(h.artist)}"${kind === 'track' ? ` data-track="${esc(h.name)}"` : kind === 'album' ? ` data-album="${esc(h.name)}"` : ''}>
+        ${kind === 'artist' ? artA(h.name, 'sm') : kind === 'track' ? artT(h.artist, h.name, 'sm') : artL(h.artist, h.name, 'sm')}
+        <span class="who"><span class="nm">${esc(h.name)}</span><span class="sub">${kind === 'artist' ? '' : esc(h.artist) + ' · '}${fmtH(h.ms)}</span></span></button>`).join('') : '';
+    };
+    qOut.innerHTML = (group('artist', 'Artists') + group('track', 'Songs') + group('album', 'Albums'))
+      || `<p class="q-empty">Nothing in your history matches “${esc(query)}”.</p>`;
+    qOut.hidden = false;
+    qIn.setAttribute('aria-expanded', 'true');
+    paint(qOut);
+  }
+  let qTimer = null;
+  qIn.addEventListener('input', () => { clearTimeout(qTimer); qTimer = setTimeout(runSearch, 120); });
+  qIn.addEventListener('focus', () => { if (qIn.value.trim()) runSearch(); });
+  $('searchBox').addEventListener('keydown', e => {
+    const items = [...qOut.querySelectorAll('.q-item')];
+    const i = items.indexOf(document.activeElement);
+    if (e.key === 'Escape') { closeSearch(); qIn.focus(); return; }
+    if (e.key === 'ArrowDown' && items.length) { e.preventDefault(); (items[i + 1] || items[0]).focus(); }
+    else if (e.key === 'ArrowUp' && items.length) { e.preventDefault(); if (i <= 0) qIn.focus(); else items[i - 1].focus(); }
+    else if (e.key === 'Enter' && document.activeElement === qIn && items.length) { e.preventDefault(); items[0].click(); }
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key === '/' && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName) && !$('searchBox').hidden && !document.querySelector('dialog[open]')) {
+      e.preventDefault(); qIn.focus(); qIn.select();
+    }
+  });
   $('wrClose').addEventListener('click', () => $('wrap').close());
   $('wrPrev').addEventListener('click', () => showWrappedSlide(wr.i - 1));
   $('wrNext').addEventListener('click', () => { if (wr.i < wr.slides.length - 1) showWrappedSlide(wr.i + 1); });
@@ -1831,7 +2335,7 @@ if (typeof module !== 'undefined') module.exports = Core;
       }
       clearTimeout(slow);
       if (!state.records || !state.records.length) showIntake();
-      else openWrappedFromHash();
+      else { openWrappedFromHash(); loadGenres(true); loadForgotten(); }
       setInterval(() => refreshStatus(true), 120000);
       document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshStatus(true); });
       return;

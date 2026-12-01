@@ -19,6 +19,7 @@
     {% if user %}
     <nav class="user-nav" aria-label="Account">
       <a href="/">Dashboard</a>
+      <a href="/compare" {% if active == "compare" %}aria-current="page"{% endif %}>Compare</a>
       <a href="/account" {% if active == "account" %}aria-current="page"{% endif %}>Account</a>
       {% if user.is_admin %}<a href="/admin" {% if active == "admin" %}aria-current="page"{% endif %}>Admin</a>{% endif %}
       <button type="button" class="linklike" data-post="/api/logout">Sign out</button>
