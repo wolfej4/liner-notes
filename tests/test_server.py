@@ -29,9 +29,14 @@ TID = "4uLU6hMCjMI75M1A2tKUQC"  # any 22-character ID
 CALLS = []
 
 
+APP_TOKEN_REFUSED = {"on": False}
+
+
 def fake_spotify(request: httpx.Request) -> httpx.Response:
     path, q = request.url.path, dict(request.url.params)
-    CALLS.append((request.method, path, q))
+    CALLS.append((request.method, path, q, request.headers.get("authorization")))
+    if APP_TOKEN_REFUSED["on"] and request.headers.get("authorization") == "Bearer app" and not path.startswith("/api/"):
+        return httpx.Response(403, json={"error": {"status": 403, "message": "Forbidden"}})
     if path == "/api/token":
         return httpx.Response(200, json={"access_token": "app", "expires_in": 3600})
     if path == "/v1/search" and q.get("type") == "track":
@@ -146,7 +151,7 @@ def test_artwork_lookups(client):
     done = asyncio.run(metadata.enrich_once(budget=20, spacing=0))
     assert done["artists"] >= 2 and done["tracks"] >= 2
     # A song with a stored ID is fetched directly, not searched.
-    assert any(p == f"/v1/tracks/{TID}" for _, p, _ in CALLS)
+    assert any(p == f"/v1/tracks/{TID}" for _, p, _, _ in CALLS)
     m = client.post("/api/meta", json={"artists": ["Artist One", "Artist Two", "Nobody"],
                                        "tracks": [["Artist One", "Song A"]], "albums": [["Artist One", "Album One"]]},
                     headers=H).json()
@@ -210,7 +215,7 @@ def test_forgotten_and_playlists(client):
     connect_spotify(me)
     r = client.post("/api/playlist", json={"kind": "forgotten"}, headers=H).json()
     assert r["url"].endswith("/PL1") and r["count"] == 1
-    adds = [q for m, p, q in CALLS if p == "/v1/playlists/PL1/items"]
+    adds = [q for m, p, q, _ in CALLS if p == "/v1/playlists/PL1/items"]
     assert adds
     year = time.localtime((NOW - 2 * DAY) / 1000).tm_year
     assert client.post("/api/playlist", json={"kind": "year", "year": year}, headers=H).json()["count"] >= 1
@@ -361,3 +366,23 @@ def test_sync_keeps_ids_and_artwork(client):
     assert res["ok"] and res["added"] == 1
     assert db.q1("SELECT u FROM plays WHERE tr='Synced Song'")["u"] == "R" * 22
     assert db.q1("SELECT image FROM meta_track WHERE ar='Sync Artist' AND tr='Synced Song'")["image"] == "https://i.scdn.co/sync"
+
+
+def test_lookups_use_a_connected_persons_sign_in(client):
+    """Spotify is phasing out app-only tokens for catalog lookups, so they go through a connected person."""
+    me = uid()
+    connect_spotify(me)
+    db.run("DELETE FROM meta_track"); db.run("DELETE FROM meta_artist")
+    APP_TOKEN_REFUSED["on"] = True
+    CALLS.clear()
+    try:
+        done = asyncio.run(metadata.enrich_once(budget=10, spacing=0))
+        assert done["tracks"] and db.q1("SELECT COUNT(*) FROM meta_track WHERE image<>''")[0] > 0
+        catalog = [auth for m, p, q, auth in CALLS if p.startswith("/v1/") and not p.startswith("/v1/me")]
+        assert catalog and all(a == "Bearer tok" for a in catalog)
+        # With nobody connected, the refusal is reported clearly instead of silently missing artwork.
+        db.run("DELETE FROM spotify")
+        with pytest.raises(spotify.SpotifyError, match="refused artwork lookups"):
+            asyncio.run(spotify.api_get("/artists/A1"))
+    finally:
+        APP_TOKEN_REFUSED["on"] = False

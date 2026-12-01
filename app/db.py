@@ -160,6 +160,12 @@ def init() -> None:
                 if name not in have:
                     con.execute(f"ALTER TABLE {table} ADD COLUMN {name} {decl}")
         con.executescript(SCHEMA)
+        # Lookups made with Spotify's app-only sign-in may have come back empty; forget those misses once
+        # so they're retried now that lookups use a connected person's sign-in.
+        if not con.execute("SELECT 1 FROM kv WHERE k='meta_misses_cleared_v1'").fetchone():
+            con.execute("DELETE FROM meta_track WHERE track_id='' AND image=''")
+            con.execute("DELETE FROM meta_artist WHERE artist_id='' AND image=''")
+            con.execute("INSERT INTO kv(k, v) VALUES('meta_misses_cleared_v1', 'true')")
         con.commit()
 
 

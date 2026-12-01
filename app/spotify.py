@@ -234,20 +234,53 @@ async def app_token() -> str:
     return tok["access_token"]
 
 
-async def api_get(path: str, params: dict | None = None, user_id: int | None = None):
-    """GET from the Web API with this person's token, or the app's. Returns parsed JSON, None for 404,
-    and raises RateLimited on 429 so callers can back off."""
-    token = await (_access_token(user_id) if user_id is not None else app_token())
+def _catalog_users() -> list[int]:
+    """Connected people whose sign-in can be used for catalog lookups, most recently synced first."""
+    return [r["user_id"] for r in db.q(
+        "SELECT s.user_id FROM spotify s JOIN users u ON u.id=s.user_id WHERE u.disabled=0 AND s.needs_reconnect=0 "
+        "AND s.refresh_token IS NOT NULL ORDER BY s.last_error IS NOT NULL, s.last_sync DESC")]
+
+
+async def _get(path: str, params: dict | None, token: str):
     async with make_client(20) as client:
         r = await client.get(API + path, params=params, headers={"Authorization": f"Bearer {token}"})
     if r.status_code == 429:
         raise RateLimited(float(r.headers.get("retry-after") or 30))
-    if r.status_code == 404:
+    return r
+
+
+async def api_get(path: str, params: dict | None = None, user_id: int | None = None):
+    """GET from the Web API. Returns parsed JSON, None for 404 or 204, and raises RateLimited on 429.
+
+    With user_id, uses that person's sign-in. Without, it's a catalog lookup (artwork, genres, releases):
+    Spotify is phasing out app-only (client credentials) tokens for these in development mode, so it uses
+    a connected person's sign-in, and only falls back to the app's own token when nobody is connected."""
+    if user_id is not None:
+        r = await _get(path, params, await _access_token(user_id))
+    else:
+        r = None
+        for uid in _catalog_users()[:3]:
+            try:
+                r = await _get(path, params, await _access_token(uid))
+            except RateLimited:
+                raise
+            except SpotifyError:
+                continue  # this person's sign-in has lapsed; try the next
+            if r.status_code not in (401, 403):
+                break
+            if r.status_code == 401:
+                _update(uid, expires_at=0)  # refresh it next time
+        if r is None or r.status_code in (401, 403):
+            app = await _get(path, params, await app_token())
+            if app.status_code == 401:
+                _app_token["token"] = None
+            if r is None or app.status_code not in (401, 403):
+                r = app
+    if r.status_code in (404, 204):
         return None
-    if r.status_code == 401 and user_id is None:
-        _app_token["token"] = None
-    if r.status_code == 204:
-        return None
+    if r.status_code in (401, 403) and user_id is None:
+        raise SpotifyError(f"Spotify refused artwork lookups (status {r.status_code} for {path.split('?')[0]}). "
+                           "Make sure at least one person has connected Spotify.")
     if r.status_code != 200:
         raise SpotifyError(f"Spotify returned status {r.status_code} for {path.split('?')[0]}.")
     return r.json()

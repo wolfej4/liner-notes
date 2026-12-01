@@ -79,7 +79,7 @@ select,.btn{background:var(--surface);border:1px solid var(--line);border-radius
 .fine{font-size:.9rem;color:var(--muted);margin-top:16px}
 
 /* dashboard */
-.hero{padding:20px 0 12px}
+.hero{padding:24px 0 12px}
 .hero h1{font-family:var(--display);font-weight:800;font-size:clamp(2.2rem,5.6vw,4.2rem);line-height:1.02;letter-spacing:-.025em;margin:0 0 12px;max-width:22ch}
 .hero .lede{font-size:1.15rem;color:var(--muted);margin:0;max-width:64ch}
 .ribbon{position:relative;height:240px;margin-top:28px}
@@ -164,12 +164,14 @@ dialog::backdrop{background:rgba(15,17,30,.55)}
 .close{background:none;border:1px solid var(--line);border-radius:8px;padding:6px 12px;cursor:pointer}
 
 /* period picker: one sticky bar with a chip per year, plus other ranges */
-.period{position:sticky;top:var(--bar-h,61px);z-index:4;background:var(--bg);display:flex;flex-wrap:wrap;align-items:center;
-  gap:10px 16px;margin:0 calc(-1 * clamp(16px,4vw,40px));padding:12px clamp(16px,4vw,40px);border-bottom:1px solid transparent;transition:border-color .15s}
-.period.stuck{border-bottom-color:var(--line)}
-@media (max-width:720px){.period{top:env(safe-area-inset-top,0px)}}
-.yr-strip{display:flex;gap:6px;align-items:stretch;flex:0 1 auto;min-width:0;max-width:100%}
-.years{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;flex:0 1 auto;min-width:0;padding:2px;scroll-behavior:smooth}
+/* The bar runs the full width of the window; on wider screens the year chips stretch to fill it. */
+.period-bar{position:sticky;top:var(--bar-h,61px);z-index:4;background:var(--bg);border-bottom:1px solid transparent;transition:border-color .15s}
+.period-bar.stuck{border-bottom-color:var(--line)}
+@media (max-width:720px){.period-bar{top:env(safe-area-inset-top,0px)}}
+.period{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding-top:16px;padding-bottom:12px}
+.yr-strip{display:flex;gap:6px;align-items:stretch;flex:1 1 auto;min-width:0;max-width:100%}
+.years{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;flex:1 1 auto;min-width:0;padding:2px;scroll-behavior:smooth}
+@media (min-width:721px){.years .yr{flex:1 1 0}.period-bar .wrap{max-width:none}}
 .years::-webkit-scrollbar{display:none}
 .yr{display:grid;gap:4px;align-content:center;min-width:72px;padding:6px 12px 7px;border:1px solid var(--line);background:var(--surface);
   border-radius:12px;cursor:pointer;text-align:left;color:var(--ink);flex:none}
@@ -184,8 +186,7 @@ dialog::backdrop{background:rgba(15,17,30,.55)}
 .yr-step{flex:none;width:34px;border:1px solid var(--line);background:var(--surface);border-radius:10px;cursor:pointer;font-size:1.25rem;line-height:1;color:var(--ink)}
 .yr-step:hover:not(:disabled){border-color:var(--muted)}
 .yr-step:disabled{opacity:.35;cursor:default}
-.period-more{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
-.period{padding-top:16px}
+.period-more{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-left:auto}
 @media (max-width:720px){.yr-step{display:none}.yr{min-width:64px;padding:5px 10px 6px}}
 .period select,.period input[type=date]{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:6px 10px;color:var(--ink)}
 .period-custom{display:inline-flex;flex-wrap:wrap;align-items:center;gap:8px}
@@ -405,32 +406,34 @@ ol.days li span:last-child{color:var(--muted)}
 
   <!-- Dashboard -->
   <div id="dash" hidden>
+    <div class="period-bar" id="period">
+        <div class="wrap period">
+          <div class="yr-strip">
+            <button class="yr-step" type="button" id="yrPrev" aria-label="Previous year">‹</button>
+            <div class="years" id="years" role="group" aria-label="Choose a year"></div>
+            <button class="yr-step" type="button" id="yrNext" aria-label="Next year">›</button>
+          </div>
+          <div class="period-more">
+          <label for="periodSel" class="vh">Other date ranges</label>
+          <select id="periodSel"></select>
+          <span class="period-custom" id="periodCustom" hidden>
+            <label for="pFrom" class="vh">From</label><input type="date" id="pFrom">
+            <span>to</span>
+            <label for="pTo" class="vh">To</label><input type="date" id="pTo">
+            <button class="btn" type="button" id="pApply">Show</button>
+          </span>
+          <span class="period-dates" id="periodDates"></span>
+          <span class="count-after"><label for="minMs">Count a play after</label>
+            <select id="minMs" title="Shorter plays still add to hours, but don't count as plays">
+              <option value="0">any time</option>
+              <option value="10000">10 seconds</option>
+              <option value="30000">30 seconds</option>
+              <option value="60000">1 minute</option>
+            </select></span>
+          </div>
+        </div>
+    </div>
     <div class="wrap">
-      <div class="period" id="period">
-        <div class="yr-strip">
-          <button class="yr-step" type="button" id="yrPrev" aria-label="Previous year">‹</button>
-          <div class="years" id="years" role="group" aria-label="Choose a year"></div>
-          <button class="yr-step" type="button" id="yrNext" aria-label="Next year">›</button>
-        </div>
-        <div class="period-more">
-        <label for="periodSel" class="vh">Other date ranges</label>
-        <select id="periodSel"></select>
-        <span class="period-custom" id="periodCustom" hidden>
-          <label for="pFrom" class="vh">From</label><input type="date" id="pFrom">
-          <span>to</span>
-          <label for="pTo" class="vh">To</label><input type="date" id="pTo">
-          <button class="btn" type="button" id="pApply">Show</button>
-        </span>
-        <span class="period-dates" id="periodDates"></span>
-        <span class="count-after"><label for="minMs">Count a play after</label>
-          <select id="minMs" title="Shorter plays still add to hours, but don't count as plays">
-            <option value="0">any time</option>
-            <option value="10000">10 seconds</option>
-            <option value="30000">30 seconds</option>
-            <option value="60000">1 minute</option>
-          </select></span>
-        </div>
-      </div>
       <div class="hero">
         <h1 id="headline"></h1>
         <p class="lede" id="lede"></p>
@@ -1080,7 +1083,7 @@ if (typeof module !== 'undefined') module.exports = Core;
 
   /* ---------- artwork (server mode): album covers and artist photos looked up by the server ---------- */
   const ART = { a: new Map(), t: new Map(), l: new Map(), g: new Map(), queue: { a: new Set(), t: new Set(), l: new Set() }, timer: null };
-  const RETRY_ART = 10 * 60000;  // the server fills artwork in over time, so ask again after a while
+  const RETRY_ART = 3 * 60000;  // the server fills artwork in over time, so ask again after a while
   const artA = (name, cls = '') => API ? `<span class="art round ${cls}" data-art-a="${esc(name)}" aria-hidden="true"></span>` : '';
   const artT = (ar, tr, cls = '') => API ? `<span class="art ${cls}" data-art-ar="${esc(ar)}" data-art-t="${esc(tr)}" aria-hidden="true"></span>` : '';
   const artL = (ar, al, cls = '') => API ? `<span class="art ${cls}" data-art-ar="${esc(ar)}" data-art-l="${esc(al)}" aria-hidden="true"></span>` : '';
@@ -1901,7 +1904,7 @@ if (typeof module !== 'undefined') module.exports = Core;
         if (await pullRecords(st) && state.records.length) { showDash(); render(); }
       } catch (e) {}
     }
-    if (state.records && state.records.length) { loadGenres(); loadForgotten(); }
+    if (state.records && state.records.length) { loadGenres(); loadForgotten(); paint(); }
     return st;
   }
 
